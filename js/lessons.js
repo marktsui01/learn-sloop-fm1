@@ -15,6 +15,7 @@ const newSound = (c) => {
 };
 const drum = (lane) => (c) => noteOn(c) && L(c).sel === 3 && c.ev.note === LANE_NOTE[lane];
 export const lit = (c, lane, steps) => steps.filter((s) => c.s.drums[s - 1] >> lane & 1).length;
+const hit = (f) => (c) => noteOn(c) && L(c).sel === 3 && f(c.ev.vel);          // 42 with OCT− held, 127 with OCT+, else 100
 const stepsOn = (lane, steps) => (c) => [lit(c, lane, steps), steps.length];
 const octave = (d) => (c) => {
   if (!noteOn(c)) return false;
@@ -26,6 +27,7 @@ const W = (...n) => n.map((k) => `w${k}`);
 const ALLW = W(...Array.from({ length: 16 }, (_, i) => i + 1));
 
 const HOLD = 'On the virtual FM-1, press the little lock under a button to keep it held down. Shift-click works too.';
+const HOLD_OCT = 'On the virtual FM-1, hold Z for OCT− or X for OCT+ on your computer keyboard while you click the key. Shift-click works too.';
 
 export const LESSONS = [
   { id: 'hello', title: 'Hello, SLOOP!', sub: 'Keys, octaves and sounds', color: 'blue', steps: [
@@ -39,7 +41,7 @@ export const LESSONS = [
       goal: (c) => { c.bag.set ||= new Set(); if (noteOn(c)) c.bag.set.add(c.ev.note); return [Math.min(c.bag.set.size, 5), 5]; },
       more: 'Low notes are on the left and high notes on the right. Track 1 starts with a deep bass called 808 BOOM. Small laptop speakers may struggle with it, so try headphones.' },
     { say: 'Play a key, press OCT+, then play the same key again. Hear it jump up?', hi: ['OCT+'], goal: octave(1),
-      more: 'An octave is the same note, only higher. You can go up more than once.' },
+      more: 'An octave is the same note, only higher. You can go up more than once. This is what OCT+ and OCT− do on the three synth tracks. On the drum track they do something else: lesson 2 shows you.' },
     { say: 'Now the other way: play a key, press OCT−, and play it again.', hi: ['OCT−'], goal: octave(-1),
       more: 'Press OCT− and OCT+ together to come back to the middle.' },
     { say: 'Turn PRESETS to try a different sound.', hi: ['PRESETS'], goal: newSound,
@@ -61,6 +63,10 @@ export const LESSONS = [
     { say: 'The third white key is the snare.', hi: ['w3'], goal: drum(2) },
     { say: 'The fifth white key is the hi-hat. Tss!', hi: ['w5'], goal: drum(4),
       more: `All sixteen, from left to right: ${LANES.join(', ').toLowerCase()}.` },
+    { say: 'On the drums, the OCT buttons change how hard you hit. Hold OCT− and tap the snare. So soft!', hi: ['OCT−', 'w3'], goal: hit((v) => v < 100),
+      more: `Drummers call this a ghost note. The keys cannot feel how hard you press, so you hold OCT− instead. ${HOLD_OCT}` },
+    { say: 'Now hold OCT+ and tap the snare. Bang!', hi: ['OCT+', 'w3'], goal: hit((v) => v > 100),
+      more: `That is a hard hit. Let go and your hits are normal again. On tracks 1, 2 and 3, the same buttons change the octave. ${HOLD_OCT}` },
     { say: 'Play this: kick, hat, snare, hat. Take your time.', hi: W(1, 5, 3),
       goal: (c) => {
         const want = [0, 4, 2, 4].map((l) => LANE_NOTE[l]);

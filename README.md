@@ -22,6 +22,7 @@ If the browser will not allow MIDI for a file, serve the folder instead and open
 | | |
 | --- | --- |
 | `js/lessons.js` | the lessons: text, highlighted controls, and what counts as done |
+| `LESSONS.md` | the plan: what is built and what could come next |
 | `js/session.js`, `js/protocol.js` | follow an FM-1 over MIDI (SLOOP's editor protocol) |
 | `js/virtual.js`, `vendor/` | the emulated FM-1, which runs the unmodified firmware in `firmware/` |
 | `js/panel.js`, `js/app.js` | the front panel and the page |

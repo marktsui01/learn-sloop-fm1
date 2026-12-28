@@ -51,7 +51,9 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? '  ok  ' : ' 
       await step('Turn PRESETS', () => turn('PRESETS', 1)); await step('Four notes', async () => { for (const k of [1, 3, 5, 8]) await tap('w' + k); }); await step('MASTER'); await finish(1); },
     2: async () => { await lesson(2); await ready(); await step('number 2', () => turn('ALGORITHM', 1)); const three = async () => { for (const k of [4, 6, 8]) await tap('w' + k); };
       await step('hello to track 2', three); await step('track 3', () => turn('ALGORITHM', 1)); await step('Three notes', three); await step('track 4', () => turn('ALGORITHM', 1));
-      await step('kick', async () => { await tap('w2'); await tap('w1'); }); await step('snare', () => tap('w3')); await step('hi-hat', () => tap('w5')); await step('kick, hat, snare, hat', async () => { for (const k of [1, 5, 1, 5, 3, 5]) await tap('w' + k); });
+      await step('kick', async () => { await tap('w2'); await tap('w1'); }); await step('snare', () => tap('w3')); await step('hi-hat', () => tap('w5'));
+      const oct = async (n, code) => { if (sim) sim.key(id(n), 1); else await p.keyboard.down(code); await wait(200); await tap('w3'); if (sim) sim.key(id(n), 0); else await p.keyboard.up(code); await wait(100); };
+      await tap('w3'); await step('Hold OCT−', () => oct('OCT−', 'z')); await tap('w3'); await step('hold OCT+', () => oct('OCT+', 'x')); await step('kick, hat, snare, hat', async () => { for (const k of [1, 5, 1, 5, 3, 5]) await tap('w' + k); });
       await step('swap the whole', () => turn('PRESETS', 1)); await step('Six hits', async () => { for (const k of [1, 3, 5, 1, 3, 5]) await tap('w' + k); }); await finish(2); },
     3: async (dirty, asked) => { await lesson(3); if (sim && !asked) { await p.waitForSelector('#gate[open]'); ok(true, 'asks about a backup first'); if (await p.isVisible('#gateGo')) await p.click('#gateGo'); } await ready(); await step('16 little boxes');
       if (dirty) await step('clean page', async () => { await tap('ENV'); for (let i = 0; i < 4; i++) await tap('SAVE'); await turn('KNOB 4', 2); });

@@ -94,7 +94,7 @@ export class Session {
   receive(d) {
     if (d[0] === 0xF0) this.link.receive(d);
     else if ((d[0] & 0xF0) === 0x90 || (d[0] & 0xF0) === 0x80) {
-      this.emit({ type: 'note', on: (d[0] & 0xF0) === 0x90 && d[2] > 0, note: d[1], channel: (d[0] & 15) + 1 });
+      this.emit({ type: 'note', on: (d[0] & 0xF0) === 0x90 && d[2] > 0, note: d[1], vel: d[2], channel: (d[0] & 15) + 1 });
     }
   }
   async backup(progress) {
