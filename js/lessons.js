@@ -3,6 +3,8 @@
 //   goal(c) -> true, or [done, of] for a progress count; no goal: the learner presses Next.
 //   skip(c): true when it is already so (the step is passed over).  poll: read the steps again and again (true, or the tracks).
 //   grid / lane / want: the beat grid; bars / want: the four bars of a synth track.  say, hi and want may be functions of c.
+//   tell(c): something to say when the goal is not reached (null: nothing new).  carry: notes played before Next was pressed count.
+//   grip: the key to hold together with a button (told to people who use a mouse).
 //   game: two clips to compare: right (which one the question means), or pick (a choice, kept in memo under that name).
 // c: { memo (kept for the whole lesson), ev (the event, or null), s (session: live, drums, synth, tracks), bag (this step's own), start (live at its start) }
 import { LANES, LANE_NOTE } from './session.js';
@@ -21,17 +23,21 @@ const drum = (lane) => (c) => noteOn(c) && L(c).sel === 3 && c.ev.note === LANE_
 export const lit = (c, lane, steps) => steps.filter((s) => c.s.drums[s - 1] >> lane & 1).length;
 const hit = (f) => (c) => noteOn(c) && L(c).sel === 3 && f(c.ev.vel);          // 42 with OCT− held, 127 with OCT+, else 100
 const stepsOn = (lane, steps) => (c) => [lit(c, lane, steps), steps.length];
+// The octave has moved, up (d 1) or down (-1). On the virtual FM-1 the page knows which key made each note, so any key will do.
+// A real one only reports the notes: then a note one to three octaves from one heard before counts, whatever came between.
 const octave = (d) => (c) => {
   if (!noteOn(c)) return false;
-  const hit = c.bag.last !== undefined && c.ev.note === c.bag.last + 12 * d;
-  c.bag.last = c.ev.note;
-  return hit;
+  const heard = c.memo.heard ||= [], { note, key } = c.ev, at = key === undefined ? null : note - key;
+  const moved = at === null ? [12, 24, 36].some((n) => heard.some((h) => h.note === note - d * n)) : heard.length > 0 && (at - heard.at(-1).at) * d >= 8;
+  if (moved) c.memo.heard = [];
+  c.memo.heard.push({ note, at }); c.bag.n = (c.bag.n || 0) + 1;
+  return moved;
 };
+const remember = (goal) => (c) => { if (noteOn(c)) (c.memo.heard ||= []).push({ note: c.ev.note, at: c.ev.key === undefined ? null : c.ev.note - c.ev.key }); return goal(c); };
+const OCT_TELL = (name) => (c) => (noteOn(c) && c.bag.n > 1 ? `I hear your keys, but they have not moved yet. Press ${name} once, then play again. Still the same? Press OCT− and OCT+ together to go back to the middle, and try once more.` : null);
+const HIT_TELL = (name) => (c) => (noteOn(c) && L(c).sel === 3 ? `That was a normal hit. Keep ${name} held down while you tap the drum.` : noteOn(c) ? 'You are not on the drums. Turn ALGORITHM to track 4.' : null);
 const W = (...n) => n.map((k) => `w${k}`);
 const ALLW = W(...Array.from({ length: 16 }, (_, i) => i + 1));
-
-const HOLD = 'On the virtual FM-1, press the little lock under a button to keep it held down. Shift-click works too.';
-const HOLD_OCT = 'On the virtual FM-1, hold Z for OCT− or X for OCT+ on your computer keyboard while you click the key. Shift-click works too.';
 
 /* ------------------------------------------------ chords, scales and bars (lessons 10 to 13) */
 // White key 5 is always home, the first note of the scale: key n plays its degree (n - 5) mod 7.
@@ -57,19 +63,29 @@ const list = (k) => `${k.slice(0, 3).join(', ')} and ${k[3]}`;
 export const barRight = (c, t, i, k) => { const n = c.s.synth[t][i] || [], d = (k + 2) % 7; return t === 1 ? chordDegree(c, n) === d : n.length === 1 && degree(c, n[0]) === d; };
 const barsOn = (t, want, n) => (c) => { const w = want(c); let k = 0; for (let i = 0; i < n; i++) k += barRight(c, t, i, w[i]); return [k, n]; };
 const empty = (c, t) => c.s.synth[t].every((n) => !n?.length);
-const WRONG = `Wrong chord on a step? Hold SEQ and press that step to clear it. Then let go, play the right key, and put it in again. ${HOLD}`;
+const WRONG = `Wrong chord on a step? Hold SEQ and press that step to clear it. Then let go, play the right key, and put it in again.`;
 
 // steps that several lessons share; most are passed over when it is already so
 const STOP = { say: 'Press PLAY to stop your loop for now, so that you can hear better.', hi: ['PLAY'], goal: (c) => !L(c).playing, skip: (c) => !L(c).playing };
 const HOME = { say: 'Look at the screen. Do you see your four tracks? If not, press HOME.', hi: ['HOME'], more: 'This matters: on some other screens, the keys write notes straight into your loop. If you get a light show, press HOME once more. Then press Next.' };
 const MAJOR = () => ({ say: 'Hold SEL and turn KNOB 2 until it says MAJ.', hi: ['SEL', 'KNOB 2'], goal: (c) => c.s.set.every((t) => t.scale === 1), skip: (c) => c.s.set.every((t) => t.scale === 1),
-  more: `This picks the family of notes for all three synth tracks. Already on MAJ? Turn one click away and back. ${HOLD}` });
-const NOCHORD = (t) => ({ say: 'Hold SEL and turn KNOB 1 until it says OFF. This track plays one note at a time.', hi: ['SEL', 'KNOB 1'], goal: (c) => c.s.set[t].chord === 0, skip: (c) => c.s.set[t].chord === 0, more: HOLD });
-const TRIAD = { say: 'Hold SEL and turn KNOB 1 until it says TRIAD, so that one key plays a chord.', hi: ['SEL', 'KNOB 1'], goal: (c) => c.s.set[1].chord === 1, skip: (c) => c.s.set[1].chord === 1, more: HOLD };
-const POLY = { say: 'The sound on this track can only play one note at a time. Turn PRESETS until this step ticks itself off.', hi: ['PRESETS'], goal: (c) => c.s.set[1].voice === 0, skip: (c) => c.s.set[1].voice === 0, more: 'RHODES is a good one to start with. Press HOME first if PRESETS does nothing.' };
+  more: `This picks the family of notes for all three synth tracks. Already on MAJ? Turn one click away and back.` });
+const NOCHORD = (t) => ({ say: 'Hold SEL and turn KNOB 1 until it says OFF. This track plays one note at a time.', hi: ['SEL', 'KNOB 1'], goal: (c) => c.s.set[t].chord === 0, skip: (c) => c.s.set[t].chord === 0 });
+const TRIAD = { say: 'Hold SEL and turn KNOB 1 until it says TRIAD, so that one key plays a chord.', hi: ['SEL', 'KNOB 1'], goal: (c) => c.s.set[1].chord === 1, skip: (c) => c.s.set[1].chord === 1 };
+const POLY = { say: 'The sound on this track can only play one note at a time. Turn PRESETS until the page says you got it.', hi: ['PRESETS'], goal: (c) => c.s.set[1].voice === 0, skip: (c) => c.s.set[1].voice === 0, more: 'RHODES is a good one to start with. Press HOME first if PRESETS does nothing.' };
 const CLEAR = (t) => ({ hi: ['REC'], poll: [t], goal: (c) => empty(c, t), skip: (c) => empty(c, t), more: 'If you let go too early, nothing is lost: press REC again to switch recording off, and try once more.' });
-const FOUR = (t) => ({ hi: ['SEQ', 'KNOB 4'], goal: (c) => L(c).tracks[t].len === 4, skip: (c) => L(c).tracks[t].len === 4, more: HOLD });
+const FOUR = (t) => ({ hi: ['SEQ', 'KNOB 4'], goal: (c) => L(c).tracks[t].len === 4, skip: (c) => L(c).tracks[t].len === 4 });
 const SAVED = { say: 'Press PLAY to stop. SLOOP then saves your song by itself. Give it half a minute.', hi: ['PLAY'], goal: (c) => !L(c).playing, skip: (c) => !L(c).playing, more: 'It only saves while the song is stopped, so stop it before you switch off or close this page.' };
+
+/* ------------------------------------------------ the feel of a beat (lessons 6 to 9) */
+const BEAT = { hi: ['PLAY'], goal: (c) => L(c).playing, skip: (c) => L(c).playing, more: 'No beat yet? Do the lesson “Build a beat” first: this one starts from it.' };
+const DRUMS = { say: 'Turn ALGORITHM to the drums: track 4.', hi: ['ALGORITHM'], goal: track(4), skip: track(4) };
+const count = (c, lane) => c.s.drums.reduce((n, l) => n + (l >> lane & 1), 0);
+const fewer = (lane) => (c) => { const n = count(c, lane); c.bag.was ??= n; c.bag.was = Math.max(c.bag.was, n); return n > 0 && n < c.bag.was; };
+const level = (c, lane, i) => (lit(c, lane, [i]) ? c.s.hits[i - 1]?.level[lane] : null);
+// a fill that key 9 started: not one that key 10 had asked for
+const held = (c) => { const { fill, fillNext } = L(c); if (fillNext) c.bag.idle = false; else if (!fill) c.bag.idle = true; return fill && !!c.bag.idle; };
+const song = (c) => JSON.stringify([c.s.drums, c.s.synth]);
 
 export const LESSONS = [
   { id: 'hello', no: 1, title: 'Hello, SLOOP!', sub: 'Keys, octaves and sounds', color: 'blue', steps: [
@@ -80,11 +96,11 @@ export const LESSONS = [
     { say: 'Tap a key. Any key!', hi: ALLW, goal: countNotes(1),
       more: 'On a computer keyboard: A S D F G H J K L are white keys, and W E T Y U O P are black ones.' },
     { say: 'Great! Now find five different notes.', hi: ALLW,
-      goal: (c) => { c.bag.set ||= new Set(); if (noteOn(c)) c.bag.set.add(c.ev.note); return [Math.min(c.bag.set.size, 5), 5]; },
+      goal: remember((c) => { c.bag.set ||= new Set(); if (noteOn(c)) c.bag.set.add(c.ev.note); return [Math.min(c.bag.set.size, 5), 5]; }),
       more: 'Low notes are on the left and high notes on the right. Track 1 starts with a deep bass called 808 BOOM. Small laptop speakers may struggle with it, so try headphones.' },
-    { say: 'Play a key, press OCT+, then play the same key again. Hear it jump up?', hi: ['OCT+'], goal: octave(1),
+    { say: 'Play a key. Press OCT+ once and let go. Then play again. Hear it jump up?', hi: ['OCT+'], goal: octave(1), tell: OCT_TELL('OCT+'),
       more: 'An octave is the same note, only higher. You can go up more than once. This is what OCT+ and OCT− do on the three synth tracks. On the drum track they do something else: lesson 2 shows you.' },
-    { say: 'Now the other way: play a key, press OCT−, and play it again.', hi: ['OCT−'], goal: octave(-1),
+    { say: 'Now the other way: press OCT− once, let go, and play again.', hi: ['OCT−'], goal: octave(-1), tell: OCT_TELL('OCT−'),
       more: 'Press OCT− and OCT+ together to come back to the middle.' },
     { say: 'Turn PRESETS to try a different sound.', hi: ['PRESETS'], goal: newSound,
       more: 'There are 153 sounds. Changing the sound never changes the notes you have recorded.' },
@@ -105,10 +121,10 @@ export const LESSONS = [
     { say: 'The third white key is the snare.', hi: ['w3'], goal: drum(2) },
     { say: 'The fifth white key is the hi-hat. Tss!', hi: ['w5'], goal: drum(4),
       more: `All sixteen, from left to right: ${LANES.join(', ').toLowerCase()}.` },
-    { say: 'On the drums, the OCT buttons change how hard you hit. Hold OCT− and tap the snare. So soft!', hi: ['OCT−', 'w3'], goal: hit((v) => v < 100),
-      more: `Drummers call this a ghost note. The keys cannot feel how hard you press, so you hold OCT− instead. ${HOLD_OCT}` },
-    { say: 'Now hold OCT+ and tap the snare. Bang!', hi: ['OCT+', 'w3'], goal: hit((v) => v > 100),
-      more: `That is a hard hit. Let go and your hits are normal again. On tracks 1, 2 and 3, the same buttons change the octave. ${HOLD_OCT}` },
+    { say: 'On the drums, the OCT buttons change how hard you hit. Hold OCT− and tap the snare. So soft!', hi: ['OCT−', 'w3'], goal: hit((v) => v < 100), tell: HIT_TELL('OCT−'),
+      more: `Drummers call this a ghost note. The keys cannot feel how hard you press, so you hold OCT− instead.` },
+    { say: 'Now hold OCT+ and tap the snare. Bang!', hi: ['OCT+', 'w3'], goal: hit((v) => v > 100), tell: HIT_TELL('OCT+'),
+      more: `That is a hard hit. Let go and your hits are normal again. On tracks 1, 2 and 3, the same buttons change the octave.` },
     { say: 'Play this: kick, hat, snare, hat. Take your time.', hi: W(1, 5, 3),
       goal: (c) => {
         const want = [0, 4, 2, 4].map((l) => LANE_NOTE[l]);
@@ -132,11 +148,11 @@ export const LESSONS = [
     { say: 'Turn ALGORITHM to the drums: track 4.', hi: ['ALGORITHM'], goal: track(4), skip: track(4) },
     { say: 'Tap the kick, so SLOOP knows which drum you want.', hi: ['w1'], goal: drum(0) },
     { say: 'Hold SEQ. The 16 white keys turn into the 16 steps! While you hold it, press keys 1, 5, 9 and 13.', hi: ['SEQ', ...W(1, 5, 9, 13)], grid: true, lane: 0, want: [1, 5, 9, 13], poll: true,
-      goal: stepsOn(0, [1, 5, 9, 13]), more: `Pressed the wrong one? Press it again to clear it. ${HOLD}` },
+      goal: stepsOn(0, [1, 5, 9, 13]), more: `Pressed the wrong one? Press it again to clear it.` },
     { say: 'Let go of SEQ and press PLAY.', hi: ['PLAY'], grid: true, goal: (c) => L(c).playing, more: 'Four kicks, one on every beat. This is called “four on the floor”.' },
     { say: 'Now the snare. Tap white key 3 to choose it.', hi: ['w3'], goal: drum(2), more: 'You can leave the beat playing.' },
     { say: 'Hold SEQ and press keys 5 and 13.', hi: ['SEQ', ...W(5, 13)], grid: true, lane: 2, want: [5, 13], poll: true, goal: stepsOn(2, [5, 13]),
-      more: `The snare answers the kick on beats 2 and 4. ${HOLD}` },
+      more: `The snare answers the kick on beats 2 and 4.` },
     { say: 'Last one: let go of SEQ and tap the hi-hat, white key 5.', hi: ['w5'], goal: drum(4) },
     { say: 'Hold SEQ and press keys 3, 7, 11 and 15.', hi: ['SEQ', ...W(3, 7, 11, 15)], grid: true, lane: 4, want: [3, 7, 11, 15], poll: true, goal: stepsOn(4, [3, 7, 11, 15]),
       more: 'These fall exactly between the kicks. That is what makes people bounce.' },
@@ -154,11 +170,11 @@ export const LESSONS = [
       more: 'The PLAY light flashes on every beat. Try to press together with it.' },
     { say: 'Ready? Press REC. The red light means it is listening.', hi: ['REC'], goal: (c) => !!(L(c).rec & 1),
       more: 'Just a tap! Holding REC for two seconds clears the track.' },
-    { say: 'Play four notes. They come back when the loop goes round!', hi: W(1, 2, 3, 4, 5), goal: countNotes(4, (c) => !!(L(c).rec & 1)),
+    { say: 'Play four notes. They come back when the loop goes round!', hi: W(1, 2, 3, 4, 5), carry: true, goal: countNotes(4, (c) => !!(L(c).rec & 1)),
       more: 'A little early or late is fine. SLOOP moves each note onto the nearest step.' },
     { say: 'Press REC again to stop recording.', hi: ['REC'], goal: (c) => !(L(c).rec & 1), skip: (c) => !(L(c).rec & 1), more: 'Now listen. The FM-1 plays your notes by itself.' },
     { say: 'Oops button! Hold EDIT and tap OCT− to undo what you recorded.', hi: ['EDIT', 'OCT−'], goal: (c) => L(c).canRedo && !L(c).canUndo,
-      more: `Undo remembers one thing: the last recording or the last change. ${HOLD}` },
+      more: `Undo remembers one thing: the last recording or the last change.` },
     { say: 'Bring it back: hold EDIT and tap OCT+.', hi: ['EDIT', 'OCT+'], goal: (c) => L(c).canUndo && !L(c).canRedo },
     { say: 'Now track 2. Let go of EDIT and turn ALGORITHM to the green one.', hi: ['ALGORITHM'], goal: track(2) },
     { say: 'Press REC, play three notes or more, then press REC again.', hi: ['REC', ...ALLW],
@@ -171,7 +187,7 @@ export const LESSONS = [
     { say: 'Now you are the DJ. Press PLAY to start your loop.', hi: ['PLAY'], goal: (c) => L(c).playing, skip: (c) => L(c).playing,
       more: 'This lesson works best after “Build a beat” and “Record a bass line”.' },
     { say: 'Hold GLO and press white key 1. The bass goes quiet!', hi: ['GLO', 'w1'], goal: (c) => !!(L(c).mutes & 1),
-      more: `This is called mute. Keys 1 to 4 mute tracks 1 to 4. ${HOLD}` },
+      more: `This is called mute. Keys 1 to 4 mute tracks 1 to 4.` },
     { say: 'Press GLO and key 1 again to bring it back.', hi: ['GLO', 'w1'], goal: (c) => !(L(c).mutes & 1) },
     { say: 'Hold GLO and press key 8. Only the drums are left!', hi: ['GLO', 'w8'], goal: (c) => !!(L(c).solos & 8),
       more: 'This is called solo. Keys 5 to 8 solo tracks 1 to 4.' },
@@ -180,7 +196,7 @@ export const LESSONS = [
     { say: 'Hold SAVE and press key 5. Your loop is now saved as section A.', hi: ['SAVE', 'w5'], goal: (c) => L(c).section === 0 && !!(L(c).stored & 1), manualIf: (c) => c.start.section === 0 && !!(c.start.stored & 1),
       more: 'If something was saved there already, SLOOP asks you to press the key again. That replaces the old section A.' },
     { say: 'Now make a change. Let go of SAVE, go to track 4 and turn PRESETS to another drum kit.', hi: ['ALGORITHM', 'PRESETS'],
-      goal: (c) => { if (c.ev?.type === 'sound' && c.ev.track === 3 && L(c).sel === 3 && c.bag.at4) c.bag.kit = true; if (L(c).sel === 3) c.bag.at4 = true; return !!c.bag.kit; } },
+      goal: (c) => { const k = c.s.tracks[3]?.preset; c.bag.kit ??= k; return L(c).sel === 3 && k !== c.bag.kit; } },
     { say: 'Hold SAVE and press key 6. That is section B.', hi: ['SAVE', 'w6'], goal: (c) => L(c).section === 1 && !!(L(c).stored & 2), more: 'If SLOOP asks, press the key again to replace the old section B.' },
     { say: 'Let go of SAVE and press PLAY.', hi: ['PLAY'], goal: (c) => L(c).playing },
     { say: 'Hold SAVE, press key 1 for section A, and let go. It waits for the next bar, so it is always in time.', hi: ['SAVE', 'w1'], goal: (c) => L(c).playing && L(c).section === 0 },
@@ -188,6 +204,95 @@ export const LESSONS = [
       more: 'If you keep SAVE held and press both keys, SLOOP plays A and B in turn. That is called a chain. Press one section by itself to stop it.' },
     { say: 'Verse and chorus, just like that. You can play SLOOP!',
       more: 'Keep going: save sections C and D with keys 7 and 8. Hold SAVE and tap several of keys 1 to 4 to make a chain.' },
+  ] },
+
+  { id: 'groove', no: 6, title: 'Give it groove', sub: 'Late, quiet and alive', color: 'orange', writes: true, warn: 'This lesson changes the beat on track 4. Your other tracks stay.', steps: [
+    { say: 'The same beat, twice. Which one makes you want to move?', game: { clips: ['stiff', 'groove'], right: 1,
+      yes: 'You feel it too! Let’s find out what changed.', no: 'Many people pick the second one, but there is no wrong answer. Listen to the hi-hats: in one, some come a little late.' },
+      more: 'Both beats use the same drums on the same steps at the same speed. Only the timing and the loudness are different.' },
+    HOME, DRUMS,
+    { ...BEAT, say: 'Press PLAY to start your beat.' },
+    { say: 'First, more hi-hats. Tap the hi-hat, white key 5.', hi: ['w5'], goal: drum(4) },
+    { say: 'Hold SEQ and press keys 4, 8, 12 and 16.', hi: ['SEQ', ...W(4, 8, 12, 16)], grid: true, lane: 4, want: [4, 8, 12, 16], poll: [3], goal: stepsOn(4, [4, 8, 12, 16]), more: 'Pressed the wrong one? Press it again to clear it.' },
+    { say: 'Let go of SEQ. You see your four tracks again. Now turn KNOB 1 slowly to the right, to 50 or so. Hear the hats lean back?', hi: ['KNOB 1'], goal: (c) => c.s.swing >= 40,
+      more: 'The screen shows this as SWING. If it says something else, press HOME until you see the four tracks. Every second step now comes a little late, and the later it comes, the more it bounces.' },
+    { say: 'Play with it. Go all the way to 100, then back to 0. Stop where your head starts to nod.', hi: ['KNOB 1'], grid: true, more: 'Between 20 and 60 is a good place to look. Press Next when you like it.' },
+    { say: 'Next, a very quiet drum. Tap the snare, white key 3.', hi: ['w3'], goal: drum(2) },
+    { say: 'Hold SEQ, then hold key 8 and turn KNOB 2 left until it says GHOST. A tiny snare, just before the beat.', hi: ['SEQ', 'w8', 'KNOB 2'], grip: 'key 8', grid: true, lane: 2, want: [8], poll: [3],
+      goal: (c) => level(c, 2, 8) === 1, more: 'KNOB 2 goes through GHOST, SOFT, NORM and HARD. Tapping key 8 by itself switches the snare on that step on and off.' },
+    { say: 'You choose: where else would a ghost snare feel good? Try step 10 or step 15.', hi: ['SEQ', ...W(10, 15), 'KNOB 2'], grip: 'the key of the step', grid: true, lane: 2, poll: [3],
+      more: 'You should miss it when it is gone, but hardly notice it when it is there. Press Next when you like it.' },
+    { say: 'Last trick: a lazy snare. Hold SEQ, hold key 13 and turn KNOB 4 right, to about 12.', hi: ['SEQ', 'w13', 'KNOB 4'], grip: 'key 13', grid: true, poll: [3],
+      goal: (c) => c.s.nudge[12] >= 8, more: 'This moves everything on step 13 a tiny bit late. Turn it back to 0 if you like it better without.' },
+    { say: 'Let go of everything and listen to a few rounds. Does it feel different from the beat you started with?', hi: [], grid: true, more: 'To compare, turn KNOB 1 to 0, and then back to your number.' },
+    SAVED,
+    { say: 'That feeling is called groove. Swing makes every second step late, and the quiet hits are called ghost notes.', more: 'Real drummers do all of this without thinking. That is why a perfect beat can sound like a machine.' },
+  ] },
+
+  { id: 'room', no: 7, title: 'Leave some room', sub: 'Silence is part of the beat', color: 'orange', writes: true, warn: 'This lesson takes drums away from the beat on track 4. Your other tracks stay.', steps: [
+    { say: 'Two beats. In which one can you hear every drum clearly?', game: { clips: ['full', 'room'], right: 1,
+      yes: 'Yes. It has fewer drums, and each one counts more.', no: 'Try again and listen to the kick. In the first one it is hard to find.' }, more: 'The second one has about half as many hits as the first.' },
+    HOME, DRUMS,
+    { ...BEAT, say: 'Press PLAY to start your beat.' },
+    { say: 'Let’s take something away. Hold EDIT, then hold white key 5 while the loop goes round once. Bye-bye, hi-hats!', hi: ['EDIT', 'w5'], grid: true, poll: [3], goal: (c) => c.s.stepsRead && count(c, 4) === 0,
+      more: 'While you hold them, SLOOP erases that drum from every step it passes. Changed your mind? Hold EDIT and tap OCT− to undo.' },
+    { say: 'Let go of EDIT and listen to two rounds. What do you hear now that you did not hear before?', hi: [], grid: true, more: 'Maybe the kick sounds bigger. Maybe you can hear the bass better. Press Next when you have listened.' },
+    { say: 'Now bring back only a few hats. Tap white key 5 to choose the hi-hat.', hi: ['w5'], goal: drum(4) },
+    { say: 'You choose: hold SEQ and put hats on two to four steps. Anywhere you like!', hi: ['SEQ', ...ALLW], grid: true, poll: [3], goal: (c) => { const n = count(c, 4); return n > 4 ? false : [Math.min(n, 2), 2]; },
+      more: 'Not sure? Try 7 and 15, or 3, 11 and 15. More than four is too many this time: press a step again to clear it.' },
+    { say: 'Now the kick. Let go of SEQ and tap white key 1.', hi: ['w1'], goal: drum(0) },
+    { say: 'Hold SEQ and take away one kick. Which one can you do without?', hi: ['SEQ'], grid: true, poll: [3], goal: fewer(0), more: 'The bright keys are the kicks. Press one to clear it, and press it again to bring it back. Most people keep the one on step 1.' },
+    { say: 'The biggest trick of all: silence. Let go of SEQ, hold GLO and press key 4. The drums are gone!', hi: ['GLO', 'w4'], goal: (c) => !!(L(c).mutes & 8), skip: (c) => !!(L(c).mutes & 8), more: 'If track 4 is the only track you have, everything is silent now. That is fine.' },
+    { say: 'Count to four, slowly. Then press key 4 again, right on a “one”. Boom!', hi: ['GLO', 'w4'], goal: (c) => !(L(c).mutes & 8), more: 'The PLAY light flashes on every beat. Dance music does this all the time: take the beat away, wait, and bring it back.' },
+    { say: 'Try it a few more times. How long can you wait before it gets boring?', hi: ['GLO', 'w4'], more: 'Two beats is a hiccup. Four is a surprise. Sixteen is a whole new part. Leave the drums on, and press Next.' },
+    SAVED,
+    { say: 'A silent step is called a rest. It is not nothing: it is the room that the other sounds need.', more: 'When a song feels crowded, take something away before you add something new.' },
+  ] },
+
+  { id: 'fill', no: 8, title: 'Something is coming', sub: 'Rolls and fills', color: 'orange', writes: true, warn: 'This lesson adds drums to the beat on track 4. Your other tracks stay.', steps: [
+    { say: 'In both of these, the bass comes in halfway. In which one do you feel it coming?', game: { clips: ['fill-no', 'fill-yes'], right: 1,
+      yes: 'Yes! The drums told you.', no: 'Listen to the drums right before the bass comes in. In the second one, they do something.' }, more: 'The bass comes in at the same moment in both.' },
+    HOME, DRUMS,
+    { ...BEAT, say: 'Press PLAY to start your beat.' },
+    { say: 'Hold ARP, then hold white key 3. Rrrrr! The snare repeats by itself, always in time.', hi: ['ARP', 'w3'], more: 'The page can’t see this one, so press Next when you have heard it.' },
+    { say: 'Keep holding ARP and turn KNOB 1. That is the speed of the roll. Try them all!', hi: ['ARP', 'w3', 'KNOB 1'], grip: 'key 3', goal: (c) => c.ev?.type === 'param' && c.ev.scope === 1 && c.ev.id === 30, more: 'Slow rolls build up. Fast ones buzz. Try it on the hi-hat too, white key 5.' },
+    { say: 'Now let’s build a roll that waits for you. Let go of ARP and tap the snare, white key 3.', hi: ['w3'], goal: drum(2) },
+    { say: 'Hold SEQ and press keys 14 and 16. Two more snares, at the very end of the loop.', hi: ['SEQ', ...W(14, 16)], grid: true, lane: 2, want: [14, 16], poll: [3], goal: stepsOn(2, [14, 16]) },
+    { say: 'Keep holding SEQ. Hold key 16 too, and turn KNOB 3 right until it says x4. That snare now plays four times.', hi: ['SEQ', 'w16', 'KNOB 3'], grip: 'key 16', grid: true, poll: [3], goal: (c) => (lit(c, 2, [16]) ? [c.s.hits[15].repeat[2], 4] : false),
+      more: 'If the wrong drum rolls, turn KNOB 1 until the screen says SNARE, and then turn KNOB 3.' },
+    { say: 'Nice, but not every time, please! Hold SEQ, hold key 16 and press OCT+ once. The screen says FILL ONLY.', hi: ['SEQ', 'w16', 'OCT+'], grip: 'key 16', grid: true, poll: [3], goal: (c) => c.s.cond[15] === 1,
+      more: 'Now everything on step 16 waits until you ask for it. Pressed OCT+ too often? Keep pressing: it goes round in a circle.' },
+    { say: 'The same for step 14: hold SEQ, hold key 14 and press OCT+ once.', hi: ['SEQ', 'w14', 'OCT+'], grip: 'key 14', grid: true, poll: [3], goal: (c) => c.s.cond[13] === 1 },
+    { say: 'Let go of everything. The roll is hiding. Now hold GLO and press key 10: the next round brings it out!', hi: ['GLO', 'w10'], grid: true, goal: (c) => L(c).fill || L(c).fillNext, more: 'It waits for the next “one”, plays for a whole round, and then hides again.' },
+    { say: 'Now like a real song: count three rounds of the loop, press key 10 during the third, and hear it on the fourth.', hi: ['GLO', 'w10'], grid: true, more: 'Most songs move in groups of four. That is why a fill feels right at the end of the fourth. Press Next when it worked.' },
+    { say: 'You choose: hold GLO and press key 9. The roll plays only while you hold it. Which way do you like more?', hi: ['GLO', 'w9'], grid: true, goal: held, more: 'Key 10 is safer, because it is always in time. Key 9 is more fun. Hold it near the end of the round, or you will miss the roll.' },
+    SAVED,
+    { say: 'That is called a fill. It tells everybody: something new is coming.', more: 'After a fill, change something: bring in the bass, take away the hats, or go to another section.' },
+  ] },
+
+  { id: 'free', no: 9, title: 'Your own timing', sub: 'Play first, let the FM-1 follow', color: 'orange', writes: true, warn: 'This lesson saves your loop as section C, replacing what is there. Then it empties the loop, and brings it back at the end.', steps: [
+    { say: 'One of these was played by a machine, and one by a hand. Which one is the hand?', game: { clips: ['machine', 'hand'], right: 1,
+      yes: 'Yes! A little early, a little late, some louder, some softer.', no: 'It is the second one. Listen for hits that come a tiny bit early or late.' }, more: 'Neither is better. Machines are great for dancing, and hands are great for feeling.' },
+    STOP, HOME,
+    { say: 'Your song is safe first. Hold SAVE and press key 7. That keeps it as section C.', hi: ['SAVE', 'w7'], goal: (c) => { const ok = L(c).section === 2 && !!(L(c).stored & 4); if (ok) c.memo.song = song(c); return ok; },
+      manualIf: (c) => L(c).section === 2 && !!(L(c).stored & 4), more: 'If something was saved there already, SLOOP asks you to press the key again. Don’t skip this step: the next one empties the loop.' },
+    { say: 'Now an empty page. Let go of SAVE and press ENV. Then press SAVE until the bottom of the screen says TOOLS. Turn KNOB 4 one click right, then one more.',
+      hi: ['ENV', 'SAVE', 'KNOB 4'], poll: true, goal: (c) => (c.memo.cleaned = c.s.stepsRead && c.s.isEmpty()), skip: (c) => { c.memo.song ??= song(c); return c.s.isEmpty(); }, noHow: true,
+      more: 'The first click arms it and the second one does it, so be quick: you have about a second and a half. Your sections stay. If you did not save your song yet, go Back first.' },
+    { say: 'All clean! Press HOME once to go back to the four tracks.', hi: ['HOME'], skip: (c) => !c.memo.cleaned },
+    DRUMS,
+    { say: 'Practise first: kick, snare, kick, snare. White keys 1 and 3. Any speed that feels good.', hi: W(1, 3), goal: countNotes(8), more: 'Tap your foot. The kick is the step, and the snare is the answer.' },
+    { say: 'Press REC. The screen says PLAY FREELY. Nothing happens until your first note.', hi: ['REC'], goal: (c) => L(c).armed || L(c).freeTake, more: 'Under KNOB 1 it should say FREE. If it says TEMPO, turn KNOB 1 left.' },
+    { say: 'Turn KNOB 4 left, so that QUANT says OFF. Now SLOOP keeps your timing exactly as you play it.', hi: ['KNOB 4'], more: 'With QUANT on, SLOOP moves every note onto the nearest step. That is neat, but it is not you. Press Next when it says OFF.' },
+    { say: 'Play kick, snare, kick, snare, and go round twice. Then, where the next kick would come, press REC instead!', hi: [...W(1, 3), 'REC'], poll: [3], goal: (c) => L(c).playing && !L(c).armed && !L(c).freeTake && c.s.drums.some((l) => l),
+      more: 'The loop starts by itself the moment you press REC. If you lose your way, press PLAY to drop it, press REC, and start again.' },
+    { say: (c) => `Listen: that is you! SLOOP found your speed: ${L(c).bpm} beats per minute.`, hi: [], grid: true, more: 'Does it stumble where it goes round? Then REC came a little early or late. That happens to everybody.' },
+    { say: 'Want another try? Press PLAY to stop, hold REC until the ring is full, and then press REC and play again.', hi: ['PLAY', 'REC'], grid: true, more: 'Two or three tries is normal. Press Next when you are happy with it.' },
+    { say: 'Do you want to keep it? Press PLAY to stop, then hold SAVE and press key 8. That is section D. Or press Next to let it go.', hi: ['PLAY', 'SAVE', 'w8'], more: 'If something was saved in D already, SLOOP asks you to press the key again. That replaces it.' },
+    { ...STOP, say: 'Press PLAY to stop.' },
+    { say: 'Now your song again. Hold SAVE and press key 3.', hi: ['SAVE', 'w3'], poll: true, goal: (c) => !!c.memo.song && song(c) === c.memo.song && !L(c).playing, more: 'Keys 1 to 4 bring back sections A to D. While the loop is stopped, it happens at once.' },
+    { say: 'Last, tidy up. Let go of SAVE, press REC, turn KNOB 4 right so that QUANT says ON, and press REC again.', hi: ['REC', 'KNOB 4'], goal: (c) => { if (L(c).armed) c.bag.on = true; return !!c.bag.on && !L(c).armed; }, more: 'The FM-1 remembers this setting. With it on, the notes you record later land neatly on the steps.' },
+    { say: 'You played, and the machine followed you. Next, let’s find the notes that belong together!', more: 'The free take works on any track, as long as the loop is empty. It is a great way to catch an idea before it is gone.' },
   ] },
 
   { id: 'key', no: 10, title: 'Home', sub: 'The notes that fit together', color: 'yellow', writes: true, warn: 'This lesson changes the key settings of your three synth tracks. The notes you have recorded stay.', steps: [
@@ -198,14 +303,14 @@ export const LESSONS = [
     { say: 'Let’s find home on the FM-1. Turn ALGORITHM to track 3, the yellow one.', hi: ['ALGORITHM'], goal: track(3), skip: track(3) },
     { ...MAJOR(), say: 'Hold SEL and turn KNOB 2 until the screen says MAJ.' },
     { say: 'Still holding SEL, turn KNOB 3 until it says WHITE.', hi: ['SEL', 'KNOB 3'], goal: (c) => c.s.set[2].keys === 2, skip: (c) => c.s.set[2].keys === 2,
-      more: `Now the white keys play only notes that fit together, and the black keys are silent. ${HOLD}` },
+      more: `Now the white keys play only notes that fit together, and the black keys are silent.` },
     { ...NOCHORD(2), say: 'One more thing: hold SEL and turn KNOB 1 until it says OFF.' },
     { say: 'Let go of SEL and play any white keys you like. Eight notes. Nothing can sound wrong!', hi: ALLW, goal: countNotes(8) },
     { say: 'White key 5 is home. Play it three times and remember it.', hi: ['w5'], goal: countNotes(3, (c) => degree(c, c.ev.note) === 0) },
     { say: 'Now go for a walk: play a few white keys, then come back to key 5.', hi: ALLW, goal: walk(0), more: 'Any keys, any order. Three or more, and then key 5.' },
     { say: 'Walk again, but this time stop on key 4, right next to home.', hi: ALLW, goal: walk(6), more: 'Three keys or more, and then key 4. Leave it hanging there.' },
     { say: 'It wants to go somewhere, doesn’t it? Play key 5.', hi: ['w5'], goal: (c) => noteOn(c) && degree(c, c.ev.note) === 0 },
-    { say: 'Now change the mood. Hold SEL and turn KNOB 2 one click right, to MIN.', hi: ['SEL', 'KNOB 2'], goal: (c) => c.s.set[2].scale === 2, more: HOLD },
+    { say: 'Now change the mood. Hold SEL and turn KNOB 2 one click right, to MIN.', hi: ['SEL', 'KNOB 2'], goal: (c) => c.s.set[2].scale === 2 },
     { say: 'Let go of SEL and walk home again. Does it feel different?', hi: ALLW, goal: walk(0), more: 'Many people call this one darker or sadder. There is no right answer: it is what you hear.' },
     { ...MAJOR(), say: 'For this song, let’s take the bright one. Hold SEL and turn KNOB 2 back to MAJ.' },
     { say: 'Notes that fit together are called a scale. MAJ is short for major, and MIN for minor. And every scale has a home.',
@@ -240,17 +345,17 @@ export const LESSONS = [
     { ...CLEAR(1), say: 'Make room for the chords: hold REC until the ring is full, about two seconds. That empties track 2.' },
     MAJOR(), POLY, TRIAD,
     { say: 'Now slow this track down. Hold SEQ and turn KNOB 2 until it says 1BAR. Each step lasts a whole bar.', hi: ['SEQ', 'KNOB 2'], goal: (c) => c.s.set[1].div === 7, skip: (c) => c.s.set[1].div === 7,
-      more: `A bar is once around your 16-step beat. ${HOLD}` },
+      more: `A bar is once around your 16-step beat.` },
     { ...FOUR(1), say: 'Hold SEQ and turn KNOB 4 left until it says 4. Four steps, for four chords.' },
     { say: (c) => `Let go of SEQ and play key ${order(c)[0]}. Then hold SEQ and press key 1. That puts your chord in the first bar.`, hi: (c) => ['SEQ', `w${order(c)[0]}`, 'w1'], bars: 1, want: order, poll: [1], goal: barsOn(1, order, 1),
-      more: `SLOOP puts the last chord you played on the step you press. ${HOLD}` },
+      more: `SLOOP puts the last chord you played on the step you press.` },
     { say: (c) => `Let go of SEQ and play key ${order(c)[1]}. Then hold SEQ and press key 2, for the second bar.`, hi: (c) => ['SEQ', `w${order(c)[1]}`, 'w2'], bars: 1, want: order, poll: [1], goal: barsOn(1, order, 2), more: WRONG },
     { say: (c) => `Now the last two on your own: key ${order(c)[2]} on step 3, and key ${order(c)[3]} on step 4.`, hi: ['SEQ'], bars: 1, want: order, poll: [1], goal: barsOn(1, order, 4), more: WRONG },
     { say: 'Let go of SEQ and press PLAY. Listen until it has gone round twice.', hi: ['PLAY'], bars: 1, want: order, goal: (c) => L(c).playing,
       more: 'No drums? Do the lesson “Build a beat” first. Your chords will wait for you.' },
     { say: 'You choose the sound. Turn PRESETS and stop when you like it.', hi: ['PRESETS'], goal: newSound,
       more: 'Nothing happens? Press HOME first. Look for the kinds called keys, organ and pad. If you hear only one note at a time, that sound cannot play chords: turn on to the next one.' },
-    { say: 'Too loud, or too quiet? Hold GLO and turn KNOB 2 until the chords sit nicely behind the beat.', hi: ['GLO', 'KNOB 2'], more: `KNOB 2 with GLO is the volume of track 2. Press Next when you are happy. ${HOLD}` },
+    { say: 'Too loud, or too quiet? Hold GLO and turn KNOB 2 until the chords sit nicely behind the beat.', hi: ['GLO', 'KNOB 2'], more: `KNOB 2 with GLO is the volume of track 2. Press Next when you are happy.` },
     SAVED,
     { say: 'A round of chords like this is called a chord progression. Nobody owns them, so borrow the ones you like from your favourite songs.' },
   ] },
@@ -263,17 +368,17 @@ export const LESSONS = [
     { say: 'Turn ALGORITHM to track 1, the blue one.', hi: ['ALGORITHM'], goal: track(1), skip: track(1) },
     { ...CLEAR(0), say: 'Your first bass line was good practice. Now hold REC until the ring is full, to make room for a new one.' },
     MAJOR(), NOCHORD(0),
-    { say: 'Hold SEL and turn KNOB 3 until it says WHITE.', hi: ['SEL', 'KNOB 3'], goal: (c) => c.s.set[0].keys === 2, skip: (c) => c.s.set[0].keys === 2, more: `The white keys of the bass now match the white keys of your chords. ${HOLD}` },
-    { say: 'Hold SEQ and turn KNOB 2 until it says 1BAR, as you did for the chords.', hi: ['SEQ', 'KNOB 2'], goal: (c) => c.s.set[0].div === 7, skip: (c) => c.s.set[0].div === 7, more: HOLD },
+    { say: 'Hold SEL and turn KNOB 3 until it says WHITE.', hi: ['SEL', 'KNOB 3'], goal: (c) => c.s.set[0].keys === 2, skip: (c) => c.s.set[0].keys === 2, more: `The white keys of the bass now match the white keys of your chords.` },
+    { say: 'Hold SEQ and turn KNOB 2 until it says 1BAR, as you did for the chords.', hi: ['SEQ', 'KNOB 2'], goal: (c) => c.s.set[0].div === 7, skip: (c) => c.s.set[0].div === 7 },
     { ...FOUR(0), say: 'Hold SEQ and turn KNOB 4 left until it says 4.' },
     { say: (c) => `Here is the secret: the bass plays the same keys as the chords. Yours are ${list(follow(c))}. Let go of SEQ, play key ${follow(c)[0]}, then hold SEQ and press key 1.`, hi: (c) => ['SEQ', `w${follow(c)[0]}`, 'w1'],
-      bars: 0, want: follow, poll: [0, 1], goal: barsOn(0, follow, 1), more: `The bass plays only the main note of each chord. ${HOLD}` },
+      bars: 0, want: follow, poll: [0, 1], goal: barsOn(0, follow, 1), more: `The bass plays only the main note of each chord.` },
     { say: (c) => `Now the other three: key ${follow(c)[1]} on step 2, key ${follow(c)[2]} on step 3 and key ${follow(c)[3]} on step 4.`, hi: ['SEQ'], bars: 0, want: follow, poll: [0, 1], goal: barsOn(0, follow, 4), more: WRONG },
     { say: 'Let go of SEQ and press PLAY. Hear how they lean on each other?', hi: ['PLAY'], bars: 0, want: follow, goal: (c) => L(c).playing, more: 'Small speakers? Use headphones. Or move the bass up: press OCT+, hold SEQ and press keys 1 to 4 to clear them, and put the four notes in again.' },
     { say: 'Now make it move. Hold SEQ and key 1 together, and turn KNOB 3 right until it says x4.', hi: ['SEQ', 'w1', 'KNOB 3'], bars: 0, want: follow, poll: [0], goal: (c) => [Math.min(c.s.repeats[0][0], 4), 4],
-      more: 'The first bass note now plays four times, once on each beat. On the virtual FM-1, press the lock under SEQ, Shift-click key 1, and then turn KNOB 3.' },
+      more: 'The first bass note now plays four times, once on each beat.', grip: 'key 1' },
     { say: 'You choose: which bars should move, and which should stay long and calm? Try it on steps 2, 3 and 4.', hi: ['SEQ', ...W(2, 3, 4), 'KNOB 3'], bars: 0, want: follow, poll: [0], more: 'Moving everywhere can be tiring. One calm bar makes the others feel stronger. Press Next when you like it.' },
-    { say: 'Hold GLO. KNOB 1 is the bass, KNOB 2 the chords, KNOB 4 the drums. Find a balance you like.', hi: ['GLO', 'KNOB 1', 'KNOB 2', 'KNOB 4'], more: `Turn one all the way down and slowly bring it back. Stop when you just notice it. ${HOLD}` },
+    { say: 'Hold GLO. KNOB 1 is the bass, KNOB 2 the chords, KNOB 4 the drums. Find a balance you like.', hi: ['GLO', 'KNOB 1', 'KNOB 2', 'KNOB 4'], more: `Turn one all the way down and slowly bring it back. Stop when you just notice it.` },
     SAVED,
     { say: 'Beat, chords and bass that belong together. That is the ground every song stands on, and you built it!', more: 'The main note of a chord is called its root. When you are not sure what the bass should do, play the root.' },
   ] },

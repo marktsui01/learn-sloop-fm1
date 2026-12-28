@@ -38,6 +38,7 @@ export class Panel {
     let s = this.holders.get(id); if (!s) this.holders.set(id, s = new Set());
     const was = s.size > 0; down ? s.add(who) : s.delete(who);
     if (was === s.size > 0) return;
+    if (id >= 14 && s.size) this.lastKey = id - 14;
     this.byId.get(id).classList.toggle('down', s.size > 0);
     this.out.key(id, s.size > 0);
   }
@@ -48,6 +49,7 @@ export class Panel {
     el.parentNode.querySelector('.lock')?.setAttribute('aria-pressed', on);
     this.press(id, 'latch', on);
   }
+  drums(on) { if (!on && this.root.classList.contains('drums')) for (const id of [0, 1]) if (this.latched.has(id)) this.latch(id, false); this.root.classList.toggle('drums', on); }
   releaseLatches() { for (const id of [...this.latched]) this.latch(id, false); }
   releaseAll() { this.releaseLatches(); for (const [id, s] of this.holders) for (const w of [...s]) this.press(id, w, false); this.typed.clear(); }
   wire(el, id) {
@@ -69,8 +71,8 @@ export class Panel {
   button(id) {
     const name = BTN[id], box = h('div', 'btnbox'), b = h('button', `btn b${id}`); b.type = 'button';
     b.append(h('span', '', name)); b.setAttribute('aria-label', name); this.wire(b, id); box.append(b);
-    if (LAYER.has(name)) {
-      const l = h('button', 'lock'); l.type = 'button'; l.title = `Keep ${name} held down`; l.setAttribute('aria-label', `Keep ${name} held down`); l.setAttribute('aria-pressed', 'false');
+    if (LAYER.has(name) || id < 2) {             // (on the drums, the OCT buttons only work while held)
+      const l = h('button', id < 2 ? 'lock octlock' : 'lock'); l.type = 'button'; l.title = `Keep ${name} held down`; l.setAttribute('aria-label', `Keep ${name} held down`); l.setAttribute('aria-pressed', 'false');
       l.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3.4" y="7" width="9.2" height="6.6" rx="1.6" fill="currentColor"/></svg>';
       l.addEventListener('click', () => this.latch(id)); box.append(l);
     }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SLOOP's editor protocol (SysEx over USB-MIDI; upstream web/EDITOR_PROTOCOL.md). This page only ever READS:
 // the commands it sends are the ones in CMD, and none of them changes the music, the sounds or the settings.
-export const CMD = { INFO: 1, NAMES: 10, WATCH: 22, CHANGED: 23, RELOAD: 24, PING: 25, STEP_CHANGED: 26,
+export const CMD = { INFO: 1, GET: 2, MICRO_GET: 39, FILL_GET: 41, NAMES: 10, WATCH: 22, CHANGED: 23, RELOAD: 24, PING: 25, STEP_CHANGED: 26,
   TRACK: 27, TRACK_STEP: 30, TRACK_PARAM: 31, TRACK_CHANGED: 32, DRUM_STEP: 33, BK_LIST: 34, BK_GET: 35, DESC: 5, LIVE: 77 };
 const PUSH = new Set([CMD.CHANGED, CMD.RELOAD, CMD.STEP_CHANGED, CMD.TRACK_CHANGED]);
 export const HEAD = [0xF0, 0x7D, 0x46, 0x4C];
@@ -34,7 +34,7 @@ export const parse = {
   live(a) {
     if (a.length < 32) return null;
     const f = a[1], g = a[2];
-    return { playing: !!(f & 1), song: !!(f & 4), armed: !!(g & 1), canUndo: !!(g & 2), canRedo: !!(g & 4), freeTake: !!(g & 8),
+    return { playing: !!(f & 1), song: !!(f & 4), armed: !!(g & 1), canUndo: !!(g & 2), canRedo: !!(g & 4), freeTake: !!(g & 8), fill: !!(f & 16), fillNext: !!(f & 32),
       bpm: v14(a, 3), section: a[5] - 1, nextSection: a[6] - 1, mutes: a[9], solos: a[10], rec: a[11], sel: a[12], stored: a[19],
       tracks: [0, 1, 2, 3].map((t) => ({ step: a[20 + 3 * t], len: a[21 + 3 * t], meter: a[22 + 3 * t] })) };
   },
@@ -43,7 +43,12 @@ export const parse = {
   },
   // -> the notes (synth tracks) of a step
   trackStep: (a) => ({ track: a[0], index: a[1], notes: Array.from(a.slice(3, 3 + a[2])), time: a[7], repeat: (a[12] || 0) + 1 }),
-  drumStep: (a) => ({ index: a[0], lanes: a[1] | a[2] << 7 | a[3] << 14 }),
+  // level of each drum sound of the step: 0 normal, 1 ghost, 2 soft, 3 hard; repeat: x1 to x4
+  drumStep(a) {
+    const bit = (i, b) => a[i + Math.floor(b / 7)] >> b % 7 & 1, two = (i, l) => bit(i, 2 * l) | bit(i, 2 * l + 1) << 1;
+    const all = Array.from({ length: 16 }, (_, l) => l);
+    return { index: a[0], lanes: a[1] | a[2] << 7 | a[3] << 14, level: all.map((l) => two(4, l)), repeat: all.map((l) => two(9, l) + 1) };
+  },
   names(a) { const r = new Reader(a), o = { engine: r.b(), names: [] }; for (let n = r.b(); n > 0; n--) o.names.push(r.s()); return o; },
   desc(a) {
     const r = new Reader(a), o = { scope: r.b(), id: r.b(), fmt: r.b() }; r.i += 6; o.label = r.s(); o.unit = r.s(); o.names = [];

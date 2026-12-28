@@ -13,5 +13,5 @@ try {
   await s.open(); await s.readSteps(); assert(s.isEmpty()); assert.deepEqual(s.tracks.map((t) => t.name).slice(0, 3), ['808 BOOM', 'RHODES', 'LOFI FLUTE']); console.log('ok   reads the tracks:', s.tracks.map((t) => t.name).join(', '));
   const one = await s.backup(), two = await s.backup(); assert.equal(JSON.stringify(one.objects), JSON.stringify(two.objects)); console.log('ok   two backups are the same: following and backing up change nothing');
   for (const o of one.objects) assert.equal(crc32(Buffer.from(o.data, 'base64')), o.crc);
-  const reads = ['1', '5', '10', '22', '27', '30', '31', '33', '34', '35', '77(0)']; for (const c of sent) assert(reads.includes(c), `command ${c} is not a read`); console.log('ok   only reading commands were sent:', [...sent].join(' '));
+  const reads = ['1', '2', '39', '41', '5', '10', '22', '27', '30', '31', '33', '34', '35', '77(0)']; for (const c of sent) assert(reads.includes(c), `command ${c} is not a read`); console.log('ok   only reading commands were sent:', [...sent].join(' '));
 } finally { clearInterval(clock); s.close(); }

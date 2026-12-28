@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What an FM-1 running SLOOP is doing right now, over any MIDI pipe: the virtual one in the page and the real
 // one on USB are followed by this same code. Emits: 'live', 'note', 'sound', 'param', 'steps', 'lost'.
-import { CMD, Link, parse, v14, backup } from './protocol.js';
+import { CMD, Link, parse, v14, unpack7, backup } from './protocol.js';
 
 export const LANES = ['Kick', 'Kick 2', 'Snare', 'Clap', 'Hat', 'Open hat', 'Pedal hat', 'Rim', 'Snare 2', 'Low tom', 'Hi tom', 'Crash', 'Ride', 'Shaker', 'Conga', 'Cowbell'];
 export const LANE_NOTE = [36, 35, 38, 39, 42, 46, 44, 37, 40, 43, 48, 49, 51, 70, 63, 56];
@@ -13,7 +13,7 @@ export class Session {
   constructor(send, onEvent, { pollMs = 120 } = {}) {
     this.link = new Link(send, { onPush: (c, a) => this.push(c, a) });
     this.emit = onEvent; this.pollMs = pollMs; this.live = null; this.info = null;
-    this.tracks = []; this.names = []; this.kits = []; this.drums = new Array(64).fill(0); this.synth = [0, 1, 2].map(() => new Array(64).fill(null)); this.repeats = [0, 1, 2].map(() => new Array(64).fill(1));
+    this.tracks = []; this.names = []; this.kits = []; this.drums = new Array(64).fill(0); this.hits = []; this.nudge = new Array(64).fill(0); this.cond = new Array(64).fill(0); this.swing = 0; this.synth = [0, 1, 2].map(() => new Array(64).fill(null)); this.repeats = [0, 1, 2].map(() => new Array(64).fill(1));
     this.set = [{}, {}, {}]; this.held = new Set();
     this.misses = 0; this.paused = false; this.stepsRead = false;
   }
@@ -67,6 +67,7 @@ export class Session {
   }
   // key, scale, chord mode and so on of the three synth tracks -> set[track]
   async readSettings() {
+    this.swing = v14(await this.link.request(CMD.GET, [1, 1]), 2);
     for (const t of [0, 1, 2]) for (const [name, id] of Object.entries(PAR)) this.set[t][name] = v14(await this.link.request(CMD.TRACK_PARAM, [t, id], { match: (a) => a[0] === t && a[1] === id }), 2);
   }
   refreshSettings() {                       // (one turn of a knob can change all three tracks)
@@ -78,11 +79,15 @@ export class Session {
     for (const t of which) {
       const len = this.live?.tracks[t].len || 16;
       for (let i = 0; i < len; i++) {
-        if (t === 3) this.drums[i] = parse.drumStep(await this.link.request(CMD.DRUM_STEP, [i], { match: (a) => a[0] === i })).lanes;
+        if (t === 3) { this.hits[i] = parse.drumStep(await this.link.request(CMD.DRUM_STEP, [i], { match: (a) => a[0] === i })); this.drums[i] = this.hits[i].lanes; }
         else {
           const s = parse.trackStep(await this.link.request(CMD.TRACK_STEP, [t, i], { match: (a) => a[0] === t && a[1] === i }));
           this.synth[t][i] = s.notes; this.repeats[t][i] = s.repeat;
         }
+      }
+      if (t === 3) {                        // each step's nudge (-32 to 31), and when it plays: 0 always, 1 only in a fill, 2 not in a fill
+        this.nudge = (await this.link.request(CMD.MICRO_GET, [3])).slice(1).map((n) => n - 64);
+        const f = unpack7((await this.link.request(CMD.FILL_GET, [3])).slice(1)); this.cond = this.nudge.map((_, i) => f[i >> 2] >> 2 * (i & 3) & 3);
       }
       (t === 3 ? this.drums : this.synth[t]).fill(t === 3 ? 0 : null, len);
     }
@@ -104,6 +109,7 @@ export class Session {
       const kit = a[0] === 0 && a[1] === this.info?.pE0 && this.live?.sel === 3;
       if (kit) { this.kitDirty = true; this.readTracks().then(() => this.emit({ type: 'sound', track: 3, preset: v14(a, 2) })).catch(() => {}); }
       else {
+        if (a[0] === 1 && a[1] === 1) this.swing = v14(a, 2);
         this.emit({ type: 'param', scope: a[0], id: a[1], value: v14(a, 2) });
         if (a[0] === 0 && Object.values(PAR).includes(a[1])) this.refreshSettings();
       }
