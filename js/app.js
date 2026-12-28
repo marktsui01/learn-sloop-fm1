@@ -164,7 +164,7 @@ function onEvent(ev) {
   check(ev);
 }
 function polled() { return Array.isArray(step.poll) ? step.poll : step.lane === undefined ? [0, 1, 2, 3] : [3]; }          // the tracks a step looks at
-function ctx(ev) { return { ev, s: session, bag, start, memo }; }
+function ctx(ev) { return { ev, s: session, bag, start, memo, real: !!real }; }
 function check(ev) {
   if (!step || done || !session?.live) return;
   start ||= session.live;
@@ -237,7 +237,7 @@ async function next() {
   }
   stars[lesson.id] = true; store.set('stars', stars); panel.hint(); panel.releaseLatches(); step = null;
   const n = LESSONS[LESSONS.indexOf(lesson) + 1];
-  $('partyText').textContent = n ? `Next up: lesson ${n.no}, ${n.title}.` : 'That was the last lesson for now. More are on the way, and your FM-1 is waiting for your own ideas.';
+  $('partyText').textContent = n ? `Next up: lesson ${n.no}, ${n.title}.` : 'That was the last lesson. You made a song, from the first key to the last bar. Your FM-1 is waiting for the next one!';
   $('partyNext').hidden = !n; $('partyNext').onclick = () => { $('party').close(); open(n); };
   $('party').showModal();
 }
@@ -305,7 +305,7 @@ function choose(i) {
   $('verdict').textContent = g.right === undefined || i === g.right ? g.yes : g.no;
   passed.add(idx); nextUi();
 }
-const PARTS = [['Your first loop', 1, 5], ['Make it feel good', 6, 9], ['Chords and tunes', 10, 16]];
+const PARTS = [['Your first loop', 1, 5], ['Make it feel good', 6, 9], ['Chords and tunes', 10, 16], ['Choose and shape sounds', 17, 19], ['From a loop to a song', 20, 24]];
 function cards() {
   const next = LESSONS.find((l) => !stars[l.id]) || LESSONS[0];
   $('cards').replaceChildren(...PARTS.flatMap(([name, from, to]) => {

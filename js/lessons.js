@@ -6,7 +6,7 @@
 //   tell(c): something to say when the goal is not reached (null: nothing new).  carry: notes played before Next was pressed count.
 //   grip: the key to hold together with a button (told to people who use a mouse).
 //   game: two clips to compare: right (which one the question means), or pick (a choice, kept in memo under that name).
-// c: { memo (kept for the whole lesson), ev (the event, or null), s (session: live, drums, synth, tracks), bag (this step's own), start (live at its start) }
+// c: { real (a real FM-1 is connected), memo (kept for the whole lesson), ev (the event, or null), s (session: live, drums, synth, tracks), bag (this step's own), start (live at its start) }
 import { LANES, LANE_NOTE } from './session.js';
 
 const L = (c) => c.s.live;
@@ -121,6 +121,43 @@ const LEVELS = (name) => `Not on a note? Then the screen shows two dashes. Turn 
 const KEYSOFF = 'Keep your hands off the white keys on this screen: here they write notes into your tune. Did it happen? Hold EDIT and tap OCT− to undo.';
 const NOTES = { say: 'Tap SEQ, a short press. This is your tune, drawn as a picture: high notes on top, long notes wide.', hi: ['SEQ'], noHow: true, more: KEYSOFF };
 const HOMEPAGE = { say: 'Press HOME once to go back to the four tracks.', hi: ['HOME'], more: 'If you get a light show, press HOME once more to close it.' };
+
+/* ------------------------------------------------ sounds, and whole songs (lessons 17 to 24) */
+// a knob that the FM-1 reports: SLOOP's number for it, and which values count (scope 0: the selected track, 1: the whole loop)
+const dial = (id, f, scope = 0) => (c) => c.ev?.type === 'param' && c.ev.scope === scope && c.ev.id === id && f(c.ev.value);
+const synths = (c) => [0, 1, 2].filter((t) => !empty(c, t)).length;
+const hasDrums = (c) => c.s.drums.some((l) => l);
+const playing = (c) => [0, 1, 2, 3].filter((t) => !(L(c).mutes >> t & 1) && (t === 3 ? hasDrums(c) : !empty(c, t))).length;          // tracks that you can hear
+const NEEDS = (f, say) => ({ say, skip: f });
+const ALLON = { say: 'Is a track switched off? Hold GLO and press its key, 1 to 4, until all four are on.', hi: ['GLO', ...W(1, 2, 3, 4)], goal: (c) => !L(c).mutes && !L(c).solos, skip: (c) => !L(c).mutes && !L(c).solos, more: 'A bright tile is a track that you hear. Did you leave a solo on? Press its key, 5 to 8.' };
+const LOOPMODE = { say: 'Hold SAVE and press key 13, to go back from your song to your loop.', hi: ['SAVE', 'w13'], goal: (c) => !L(c).song, skip: (c) => !L(c).song };
+const SONGMODE = { say: 'Hold SAVE and press key 13. Now PLAY plays your whole song instead of the loop.', hi: ['SAVE', 'w13'], goal: (c) => L(c).song, skip: (c) => L(c).song };
+const LISTEN = { hi: ['PLAY'], goal: (c) => { const l = L(c); if (l.songPlays) c.bag.saw = true; const over = c.bag.saw && !l.playing; return [over ? l.entries : Math.min(c.bag.saw ? l.entry : 0, l.entries - 1), l.entries]; }, more: 'It stops by itself at the end. Each dot on this page is one part of your song. Nothing happens when you press PLAY? Then one of the four sections is empty.' };
+const UNLOCK = { hi: ['HOME'], skip: (c) => !c.real, more: 'Is the light show on? Press HOME once more to close it.' };
+const saved = (n) => (c) => { const ok = L(c).section === n && !!(L(c).stored >> n & 1); if (ok && n === 2) c.memo.intro = L(c).mutes; return ok; };
+const mean = (n) => n.reduce((s, x) => s + x.note, 0) / n.length;
+const higher = changedTune((a, b) => a.length > 0 && a.length === b.length && mean(b) - mean(a) >= 11);
+// how often a track was switched off or on
+const changes = (n) => (c) => { const m = L(c).mutes; if (c.bag.m !== undefined && c.bag.m !== m) c.bag.n = (c.bag.n || 0) + 1; c.bag.m = m; return [Math.min(c.bag.n || 0, n), n]; };
+// the same, but only close to the first beat of a bar (the drums count sixteen steps a bar)
+const onOne = (c) => {
+  const { mutes: m, tracks, playing: on } = L(c), at = tracks[3].step % 16;
+  if (on && c.bag.m !== undefined && c.bag.m !== m) {
+    if (at <= 3 || at >= 14) { c.bag.n = (c.bag.n || 0) + 1; c.bag.late = c.bag.n < 3 ? 'Right on the “one”! Once more.' : ''; } else c.bag.late = `That was near beat ${Math.floor(at / 4) + 1}. Count along, and wait for the “one”.`;
+  }
+  c.bag.m = m; return [Math.min(c.bag.n || 0, 3), 3];
+};
+const BUILD = ['First: hold GLO and press keys 1 and 4.', 'Good. It floats. Now hold FX and one of the white keys, for example key 10.', 'And now everything back: hold GLO and press keys 1 and 4 again.'];
+const build = (c) => { const i = c.bag.i ||= 0, l = L(c); if ((i === 0 && (l.mutes & 9) === 9) || (i === 1 && l.punch) || (i === 2 && !(l.mutes & 9) && !l.punch)) c.bag.i++; return [c.bag.i, 3]; };
+const ORDER = [0, 1, 0, 1, 3], PART = ['the verse, key 1', 'the chorus, key 2', 'the intro, key 3', 'the ending, key 4'];
+const playNext = (c) => (!L(c).playing ? 'Press PLAY to begin.' : L(c).nextSection === ORDER[c.bag.i] ? 'Good. It starts on the next bar.' : `Next: ${PART[ORDER[c.bag.i]]}. Take your time, and let go of SAVE after the key.`);
+// a performance: a new section, a track off or on, an effect, and then the end
+const show = (c) => {
+  const b = c.bag, l = L(c); b.sec ??= l.section; b.m ??= l.mutes;
+  if (l.playing) { b.section ||= l.section !== b.sec; b.mute ||= l.section === b.sec && l.mutes !== b.m; b.fx ||= !!l.punch; b.on = true; b.sec = l.section; b.m = l.mutes; }
+  const n = !!b.section + !!b.mute + !!b.fx; return [n + (n === 3 && b.on && !l.playing ? 1 : 0), 4];
+};
+const showLeft = (c) => { const b = c.bag, left = [!b.section && 'another section', !b.mute && 'a track off or on', !b.fx && 'an effect'].filter(Boolean); return !L(c).playing && !b.on ? 'Press PLAY to begin.' : left.length ? `Still to come: ${left.join(', ')}.` : 'You did it all. Find a good moment to end, and press PLAY.'; };
 
 export const LESSONS = [
   { id: 'hello', no: 1, title: 'Hello, SLOOP!', sub: 'Keys, octaves and sounds', color: 'blue', steps: [
@@ -492,5 +529,165 @@ export const LESSONS = [
     { say: 'And dance! Hold SAVE, press key 2, and let go. Same chords, same tune, and a whole new feeling.', hi: ['SAVE', 'w2'], goal: (c) => L(c).playing && L(c).section === 1 },
     SAVED,
     { say: 'A chord played one note after the other is called an arpeggio. You now have a beat, a bass, chords and a tune: that is a song!', more: 'Many songs use calm chords in the verse, and dancing ones in the chorus. You can already switch between them.' },
+  ] },
+  { id: 'room', no: 17, title: 'Room for everyone', sub: 'Low, middle and high', color: 'blue', writes: true, warn: 'This lesson moves the tune on track 3 and changes how loud your tracks are, and where they sit.', steps: [
+    { say: 'The same song twice. In which one can you hear the bass, the chords and the tune, each by itself?', game: { clips: ['room-crowd', 'room-space'], right: 1,
+      yes: 'Yes! Everybody has a place.', no: 'Listen again. In the first one, they all push into the same small space.' }, more: 'The first one is not wrong, only crowded: every part plays in the middle, at the same height.' },
+    HOME, NEEDS((c) => synths(c) >= 2, 'This lesson needs at least two of these: a bass, chords and a tune. Do the lessons “Four chords”, “The bass follows” or “A tune you can hum” first, and then come back.'), ALLON,
+    { ...BEAT, say: 'Press PLAY and listen to your whole song.' },
+    { say: 'Who lives downstairs? Hold GLO and press key 5. Now you hear track 1 alone: the bass.', hi: ['GLO', 'w5'], goal: (c) => L(c).solos === 1, more: 'This is called solo. The other tracks keep going, but you don’t hear them. Low notes need the most room.' },
+    { say: 'Press key 5 again to let the others back in. Then press key 6, to hear only the chords.', hi: ['GLO', 'w5', 'w6'], goal: (c) => L(c).solos === 2, more: 'Chords live in the middle. That is where most things happen, so it fills up quickly.' },
+    { say: 'Press key 6 again, and then key 7. That is your tune. Is it higher than the chords, or in the middle of them?', hi: ['GLO', 'w6', 'w7'], goal: (c) => L(c).solos === 4, more: 'Not sure? Listen to both again: key 6 and key 7 switch the chords and the tune on and off.' },
+    { say: 'Press key 7 again, so that you hear everyone.', hi: ['GLO', 'w7'], goal: (c) => L(c).solos === 0, skip: (c) => L(c).solos === 0 },
+    { say: 'Let go of GLO and turn ALGORITHM to track 3, the yellow one.', hi: ['ALGORITHM'], goal: track(3), skip: track(3) },
+    { say: 'Send the tune upstairs. Hold EDIT and turn KNOB 3 twelve clicks right.', hi: ['EDIT', 'KNOB 3'], poll: [2], goal: higher, skip: (c) => empty(c, 2), more: 'Twelve clicks is one octave: the same notes, but higher. Now the tune is above the chords, and nobody has to shout.' },
+    { say: 'You choose: do you like it up there? If not, turn KNOB 3 back, twelve clicks left.', hi: ['EDIT', 'KNOB 3'], skip: (c) => empty(c, 2), more: 'If the tune already was above the chords, it may be too high now. Trust your ears, and press Next when you like it.' },
+    { say: 'Now left and right. Let go of EDIT, and press HOME until you see your four tracks. Turn KNOB 4 to the right, to about 20.', hi: ['HOME', 'KNOB 4'], goal: dial(39, (v) => v >= 12), more: 'This is called PAN. The tune now sits a little to the right. You hear it best with headphones.' },
+    { say: 'Turn ALGORITHM to track 2 and move the chords a little to the left, to about -20.', hi: ['ALGORITHM', 'KNOB 4'], goal: (c) => L(c).sel === 1 && dial(39, (v) => v <= -12)(c), more: 'The bass and the kick stay in the middle. They carry the song, like the legs of a table.' },
+    { say: 'Last one: how loud? Hold GLO. Turn all four knobs down a bit, and then bring up the most important track first.', hi: ['GLO', 'KNOB 1', 'KNOB 2', 'KNOB 3', 'KNOB 4'], more: 'Each knob has the colour of its track. Many people start with the drums, then the bass, then the tune, and the chords last. Press Next when it sits well.' },
+    { say: 'Now listen to the whole song. Can you follow each part from start to end?', hi: [], more: 'Try to hear only the bass, then only the tune. If one keeps getting lost, turn another one down instead of turning that one up.' },
+    SAVED,
+    { say: 'Low, middle, high. Left and right. Loud and soft. This is called mixing: making room, so that everyone can be heard.', more: 'When two parts fight, ask three questions. Can one of them move up or down? Can one of them play less? Can one of them be quieter?' },
+  ] },
+
+  { id: 'shape', no: 18, title: 'Short or long, dark or bright', sub: 'The same notes, another feeling', color: 'green', writes: true, warn: 'This lesson changes the sound of the chords on track 2. The notes stay the same.', steps: [
+    { say: 'The same chords twice. To which one would you rather fall asleep?', game: { clips: ['shape-short', 'shape-long'], right: 1,
+      yes: 'It comes slowly and leaves slowly, like breathing.', no: 'Some people can sleep anywhere! Most would pick the second one: it starts and ends softly.' }, more: 'The notes are exactly the same. Only the way they begin and end is different.' },
+    HOME, NEEDS((c) => !empty(c, 1), 'There are no chords here yet. Do the lesson “Four chords” first, and then come back.'),
+    { ...BEAT, say: 'Press PLAY, so that your chords go round.' },
+    { say: 'Turn ALGORITHM to track 2, the green one.', hi: ['ALGORITHM'], goal: track(2), skip: track(2) },
+    { say: 'Tap ENV, a short press. This picture shows the life of one note: how it starts, how it stays, and how it ends.', hi: ['ENV'], noHow: true, more: 'Four knobs: ATK is the start, DEC and SUS are the middle, and REL is the end, after you let go. Is there a different picture? Press ENV again until you see ATK.' },
+    { say: 'A soft start: turn KNOB 1 right until ATK says 80 MS or more. The chords no longer hit, they arrive.', hi: ['KNOB 1'], goal: dial(1, (v) => v >= 60), more: 'MS means milliseconds. A thousand of them are one second. Can you hardly hear your chords now? Then they are very short notes: a soft start needs time.' },
+    { say: 'A long goodbye: turn KNOB 4 right until REL says about one second.', hi: ['KNOB 4'], goal: dial(4, (v) => v >= 90), more: 'Now every chord hangs in the air a little after it ends. One second is about 1000 MS.' },
+    { say: 'And now the opposite. Turn KNOB 1 all the way left, then KNOB 3 all the way left. Short, like a drop of water.', hi: ['KNOB 1', 'KNOB 3'], goal: dial(3, (v) => v <= 5), more: 'KNOB 2 makes the drop shorter or longer. Is SUS at 0 already? Turn it up and down again.' },
+    { say: 'You choose: a hug or a tap? Turn all four knobs until the chords feel right for your song.', hi: ['KNOB 1', 'KNOB 2', 'KNOB 3', 'KNOB 4'], more: 'Lost it? Press HOME, and turn PRESETS one click away and one click back: that gives you the first sound again.' },
+    { say: 'Now the light. Hold FX and turn KNOB 4 left, until the bottom right of the screen says LP and about 30.', hi: ['FX', 'KNOB 4'], goal: dial(50, (v) => v <= -17), more: 'Dark, as if the music plays in the room next door. This is called a filter: it takes away the high, bright part of the sound.' },
+    { say: 'Now turn KNOB 4 right, past OFF, until it says HP and about 30. Thin and light, like an old telephone.', hi: ['FX', 'KNOB 4'], goal: dial(50, (v) => v >= 17), more: 'To the right it takes away the low part instead. That is useful too: it leaves room for the bass.' },
+    { say: 'You choose: dark, bright, or OFF in the middle?', hi: ['FX', 'KNOB 4'], more: 'A dark, soft sound sits at the back. A bright, short one comes to the front. Press Next when you like it.' },
+    { say: 'Do you love this sound? You can keep it. Press PLAY to stop first.', hi: ['PLAY'], goal: (c) => !L(c).playing, skip: (c) => !L(c).playing, more: 'Your song keeps the sound anyway. The next steps also put it on a shelf, so that you can use it in other songs.' },
+    { say: 'Press ENV, and then tap SAVE until the bottom of the screen says USER. This is your shelf, with 32 places.', hi: ['ENV', 'SAVE'], noHow: true, more: 'Don’t want to keep the sound? Press Next until the shelf is behind you.' },
+    { say: 'Turn KNOB 1 to a place that says EMPTY. Then turn KNOB 4 right: it asks AGAIN. Quickly turn one more click.', hi: ['KNOB 1', 'KNOB 4'], more: 'To use it in another song, come back to this page, pick it with KNOB 1, and turn KNOB 2 right, two clicks. If keeping it does not work, check that your song is not playing.' },
+    { ...HOMEPAGE, say: 'Press HOME until you see your four tracks.' },
+    { say: 'Same notes, new feeling. The shape and the light of a sound are called its timbre. You say it like “tamber”.', more: 'Try the same on your bass and your tune one day: short bass and long chords, or the other way round.' },
+  ] },
+
+  { id: 'far', no: 19, title: 'Near and far', sub: 'Echo, big rooms and old records', color: 'yellow', writes: true, warn: 'This lesson changes the effects on your tune and on your whole loop. The notes stay the same.', steps: [
+    { say: 'The same tune twice. Which one is played at the far end of a big church?', game: { clips: ['far-near', 'far-away'], right: 1,
+      yes: 'Yes! You can hear the walls.', no: 'Listen to what comes after each note. In a big room, the sound comes back to you.' }, more: 'You can hear with closed eyes how big a room is. Music plays with that.' },
+    HOME, NEEDS((c) => !empty(c, 2), 'There is no tune here yet. Do the lesson “A tune you can hum” first, and then come back.'),
+    { ...BEAT, say: 'Press PLAY and listen to your tune.' },
+    { say: 'Turn ALGORITHM to track 3, the yellow one.', hi: ['ALGORITHM'], goal: track(3), skip: track(3) },
+    { say: 'Tap FX, a short press. Turn KNOB 4 right until REV says 60 or more. Your tune walks away from you.', hi: ['FX', 'KNOB 4'], noHow: true, goal: dial(36, (v) => v >= 75), more: 'REV is short for reverb: the sound of a room. No REV on the screen? Press FX again until you see it.' },
+    { say: 'Now turn KNOB 4 left until it says 10 or less. Hello, it is right in front of you!', hi: ['KNOB 4'], goal: dial(36, (v) => v <= 14), more: 'Dry sounds are close. That is why a singer often has less reverb than the chords behind.' },
+    { say: 'An echo: turn KNOB 3 right until DLY says 30 or more.', hi: ['KNOB 3'], goal: dial(35, (v) => v >= 37), more: 'DLY is short for delay. SLOOP keeps the echo in time with your song, so it always fits. Your tune answers itself in the gaps you left.' },
+    { say: 'You choose: how near, and how much echo? Turn KNOB 3 and KNOB 4 until it feels right.', hi: ['KNOB 3', 'KNOB 4'], more: 'A good trick: turn it up until you clearly hear it, and then back a little. Press Next when you like it.' },
+    { ...HOMEPAGE, say: 'Press HOME until you see your four tracks.' },
+    { say: 'Now throw it! Hold FX. Then hold OCT− for a moment and let go. The whole song flies into a huge room.', hi: ['FX', 'OCT−'], goal: (c) => !!(L(c).throws & 1), more: 'It only lasts as long as you hold it. Try it on the last beat before something new starts.' },
+    { say: 'The same with OCT+: now the echo takes over.', hi: ['FX', 'OCT+'], goal: (c) => !!(L(c).throws & 2), more: 'Hold it for just one drum hit, and hear that hit run away.' },
+    { say: 'Old record time: keep holding FX and turn KNOB 2 right, to about 30. Hear the dust?', hi: ['FX', 'KNOB 2'], goal: dial(27, (v) => v >= 30, 1), more: 'DUST makes the whole song sound warm and worn, like a record from a flea market. Lofi music lives on this.' },
+    { say: 'One more: turn KNOB 3 right, to about 40. Now everything ducks when the kick comes.', hi: ['FX', 'KNOB 3'], goal: dial(28, (v) => v >= 40, 1), more: 'DUCK makes the other tracks quieter for a moment on every kick. It sounds like the song is pumping. Most dance music does this. No kick in your beat? Then nothing happens.' },
+    { say: 'You choose: how much DUST, how much DUCK? Zero is a good answer too.', hi: ['FX', 'KNOB 2', 'KNOB 3'], more: 'Effects are like salt: you miss them when they are gone, but you should not taste only them.' },
+    SAVED,
+    { say: 'Near and far, clean and dusty. Your song now has a place where it happens. Close your eyes: where is it?', more: 'A rule that nearly always works: keep the bass and the kick dry and close, and let the higher sounds go further away.' },
+  ] },
+
+  { id: 'drop', no: 20, title: 'Build and drop', sub: 'Make them wait', color: 'orange', writes: true, warn: 'In this lesson you switch tracks off and on, and play with effects. The notes and the beat stay the same.', steps: [
+    { say: 'The same song twice. Which one gives you goosebumps in the middle?', game: { clips: ['drop-no', 'drop-yes'], right: 1,
+      yes: 'It takes something away, and then gives it back.', no: 'Fair enough! Listen once more to the second one: what happens when the drums come back?' }, more: 'Nothing new is played in the second one. It only makes you wait.' },
+    HOME, NEEDS((c) => hasDrums(c) && synths(c) >= 1, 'This lesson needs a beat and at least one other track. Do the first three parts, or at least “Build a beat” and “Record a bass line”, and then come back.'), LOOPMODE, ALLON,
+    { ...BEAT, say: 'Press PLAY to start your song.' },
+    { say: 'Take the floor away: hold GLO and press key 1 and key 4. The bass and the drums are gone.', hi: ['GLO', 'w1', 'w4'], goal: (c) => (L(c).mutes & 9) === 9, more: 'What is left floats. In a song this is called the break.' },
+    { say: 'Feel how you want them back? Count to four, four times. Then press key 1 and key 4 again, right on the “one”.', hi: ['GLO', 'w1', 'w4'], goal: (c) => (L(c).mutes & 9) === 0, more: 'That moment is called the drop. It is not loud because it is louder. It is loud because it was quiet before.' },
+    { say: 'Now some tension. Hold FX and turn KNOB 1 slowly to the right, until it says HP and about 40.', hi: ['FX', 'KNOB 1'], goal: dial(29, (v) => v >= 22, 1), more: 'The low part of the whole song slips away, as if it takes off from the ground.' },
+    { say: 'And land: turn KNOB 1 back left until it says OFF.', hi: ['FX', 'KNOB 1'], goal: dial(29, (v) => v === 0, 1), more: 'Did you go too far? Then it says LP. One or two clicks to the right, and it says OFF.' },
+    { say: 'Keep holding FX and hold a white key: every key does something wild. Try four different ones.', hi: ['FX', ...ALLW], goal: (c) => { const s = c.bag.p ||= new Set(); if (L(c).punch) s.add(L(c).punch); return [Math.min(s.size, 4), 4]; }, more: 'They only last while you hold the key. Key 5 stutters, key 6 plays backwards, key 7 stops the tape, and key 8 plays at half speed.' },
+    { say: 'Which one is your favourite? For a build, try key 10 for the thin sound, or key 3 for a fast loop.', hi: ['FX', 'w3', 'w10'], more: 'Hold it for one bar, and let go exactly on the “one”. Do it a few times, until it feels easy.' },
+    { say: 'Now the whole thing. First take away the bass and the drums with GLO. Then hold an effect with FX. Then bring everything back.', hi: ['GLO', 'FX', 'w1', 'w4', 'w10'], noHow: true, goal: build, tell: (c) => BUILD[c.bag.i || 0], more: 'Take your time: four bars without the drums is normal. With a mouse, click the little locks to hold GLO and FX. Click a lock again to let go.' },
+    { say: 'Again, but better: this time count your bars. Four bars quiet, the last one with an effect, and then everything on the “one”.', hi: ['GLO', 'FX'], noHow: true, more: 'Want more? Hold GLO and press key 10 during the last bar: then your fill plays too. Press Next when you have had your fun.' },
+    ALLON, SAVED,
+    { say: 'Take away, make them wait, give it back. Musicians call it tension and release, and now you can play it with four fingers.', more: 'You already know it from chords: key 9 wants to go home to key 5. This is the same feeling, only bigger.' },
+  ] },
+
+  { id: 'verse', no: 21, title: 'Verse and chorus', sub: 'A small part and a big part', color: 'blue', writes: true, warn: 'This lesson makes a verse and a chorus from the loop you have now. It saves them as sections A and B, replacing what is there.', steps: [
+    { say: 'Two songs with the same notes. In which one does the second half open up?', game: { clips: ['song-flat', 'song-lift'], right: 1,
+      yes: 'Yes! It starts small, so that it can become big.', no: 'Listen again to how the second one begins: something is missing, and then it arrives.' }, more: 'The first one gives you everything at once. After that, there is nowhere left to go.' },
+    STOP, HOME, NEEDS((c) => hasDrums(c) && synths(c) >= 2, 'This lesson needs a beat and at least two other tracks. Do the first three parts, and then come back.'), LOOPMODE, ALLON,
+    { ...BEAT, say: 'Press PLAY. This is everything you have.' },
+    { say: 'The verse tells the story, so it is small. Hold GLO and press key 3: the tune takes a break.', hi: ['GLO', 'w3'], goal: (c) => !!(L(c).mutes & 4), more: 'No tune yet? Then press key 2 as well, or another track that you can do without.' },
+    { say: 'You choose: take one more track away, or keep it like this. A good verse feels a little too empty.', hi: ['GLO', ...W(1, 2, 4)], more: 'Without the chords it feels bare. Without the bass it floats. Without the drums it feels far away. At least one track has to stay!' },
+    { say: 'Hold SAVE and press key 5. If the screen asks, press key 5 once more. That is your verse, section A.', hi: ['SAVE', 'w5'], goal: saved(0), manualIf: saved(0), more: 'SLOOP asks before it replaces an old section. A section also remembers which tracks are off: that makes all of this so easy.' },
+    { ...ALLON, say: 'Now the chorus: everybody sings. Hold GLO and press the dark tracks, until all four play again.' },
+    { say: 'Make it bigger. Let go of GLO, turn ALGORITHM to track 4, and tap key 6. That is the open hi-hat: tsss!', hi: ['ALGORITHM', 'w6'], goal: drum(5), more: 'It rings longer than the closed one on key 5. It makes a chorus shine.' },
+    { say: 'Hold SEQ and press keys 3, 7, 11 and 15.', hi: ['SEQ', ...W(3, 7, 11, 15)], poll: [3], goal: stepsOn(5, [3, 7, 11, 15]), more: 'Right between the beats. Is it too much? You can take some away again: hold SEQ and press them once more.' },
+    { say: 'Let go of SEQ. Hold SAVE and press key 6, and once more if the screen asks. That is your chorus, section B.', hi: ['SAVE', 'w6'], goal: saved(1), manualIf: saved(1) },
+    { say: 'Hold SAVE, press key 1, and let go. On the next bar, your verse begins.', hi: ['SAVE', 'w1'], goal: (c) => L(c).playing && L(c).section === 0, more: 'Nothing happens? Check that your song is playing.' },
+    { say: 'Listen for a while. Then hold SAVE, press key 2, and let go: here comes the chorus! Do you feel it open up?', hi: ['SAVE', 'w2'], goal: (c) => L(c).playing && L(c).section === 1, more: 'If it hardly changes, your verse is too full. Go back a few steps and take one more track away.' },
+    { say: 'Let SLOOP do it for you: keep SAVE held, press key 1, 1, 2 and 2, and then let go.', hi: ['SAVE', 'w1', 'w2'], goal: (c) => L(c).chain >= 2, more: 'This is called a chain: verse, verse, chorus, chorus, and round again. It starts on the next bar. Pressing a single section key stops it.' },
+    { say: 'Now just listen. Verse, verse, chorus, chorus. This could already be on the radio.', hi: [], more: 'Notice how you wait for the chorus when you know that it is coming.' },
+    SAVED,
+    { say: 'The verse tells the story, and the chorus is what people sing in the shower. Small and big need each other.', more: 'Listen to a song you love, and count how many things are new when the chorus starts. Usually it is more than one.' },
+  ] },
+
+  { id: 'song', no: 22, title: 'Start, middle, end', sub: 'From a loop to a whole song', color: 'green', writes: true, warn: 'This lesson makes an intro and an ending, and saves them as sections C and D, replacing what is there. It also records a new song.', steps: [
+    { say: 'Two endings. After which one would you clap?', game: { clips: ['end-cut', 'end-soft'], right: 1,
+      yes: 'Yes! It says goodbye.', no: 'It is a surprise, and that can be fun. Most songs say goodbye first, like the second one.' }, more: 'A loop never ends. A song does, and that is what makes it a song.' },
+    STOP, HOME, NEEDS((c) => (L(c).stored & 3) === 3, 'There is no verse and no chorus yet. Do the lesson “Verse and chorus” first, and then come back.'), LOOPMODE,
+    { say: 'We start with your chorus. Hold SAVE and press key 2.', hi: ['SAVE', 'w2'], goal: (c) => L(c).section === 1, skip: (c) => L(c).section === 1 && !L(c).mutes },
+    { ...BEAT, say: 'Let go of SAVE and press PLAY.' },
+    { say: 'An intro opens the door slowly. Hold GLO and switch tracks off with keys 1 to 4, until only one or two are left.', hi: ['GLO', ...W(1, 2, 3, 4)], goal: (c) => { const n = playing(c); return n === 1 || n === 2; }, more: 'Only the chords? Only the drums? Both are good. The best intro makes you curious.' },
+    { say: 'Hold SAVE and press key 7, and once more if the screen asks. That is your intro, section C.', hi: ['SAVE', 'w7'], goal: saved(2), manualIf: saved(2) },
+    { say: 'Now the ending: the drums go home first. Use GLO again, so that track 4 is off and at least one other track plays.', hi: ['GLO', ...W(1, 2, 3, 4)], goal: (c) => !!(L(c).mutes & 8) && playing(c) >= 1 && L(c).mutes !== c.memo.intro, more: 'Try the tune and the chords, without drums and bass. It should be a little different from your intro.' },
+    { say: 'Hold SAVE and press key 8, and once more if the screen asks. That is your ending, section D.', hi: ['SAVE', 'w8'], goal: saved(3), manualIf: saved(3) },
+    { say: 'You have four parts: verse, chorus, intro and ending. Now you play them, and SLOOP writes it down. Press PLAY to stop.', hi: ['PLAY'], goal: (c) => !L(c).playing, skip: (c) => !L(c).playing },
+    { say: 'Hold SAVE and press key 3, so that you begin with the intro.', hi: ['SAVE', 'w3'], goal: (c) => L(c).section === 2 },
+    { say: 'Keep holding SAVE and press key 14. The tile says REC: SLOOP is ready to write down your song.', hi: ['SAVE', 'w14'], goal: (c) => L(c).songRec, more: 'Nothing is written until you press PLAY.' },
+    { say: 'Press PLAY and play your song: verse 1, chorus 2, verse 1, chorus 2, ending 4. For each part, hold SAVE, press its key, and let go.', hi: ['PLAY', 'SAVE', ...W(1, 2, 4)], goal: (c) => { const w = ORDER, i = c.bag.i ||= 0; if (L(c).playing && L(c).section === w[i]) c.bag.i++; return [c.bag.i, w.length]; }, tell: playNext,
+      more: 'Letting go matters: as long as you hold SAVE, the next part waits. Stay in each part as long as you like: four bars is a good start. Every change waits for the next bar, so it is always in time. Made a mistake? Go on: you can play it again as often as you want.' },
+    { say: 'Let the ending play for a few bars. Then press PLAY to stop. Your song is written.', hi: ['PLAY'], goal: (c) => !L(c).playing && !L(c).songRec },
+    { ...SONGMODE },
+    { ...LISTEN, say: 'Let go of SAVE. Press PLAY, and take your hands away. This is your song, from the first bar to the last.' },
+    { ...LOOPMODE, say: 'What a moment! Hold SAVE and press key 13 again, to go back to your loop.', skip: undefined },
+    { say: 'A start, a middle and an end. You made a loop into a song!', more: 'Do you want to change the order by hand? Tap SAVE on the screen with the four tracks: there is your song, part by part. KNOB 1 picks a part, KNOB 2 changes its section, and KNOB 3 sets how many bars it plays. Your song has to be stopped. Tap SAVE again to keep it.' },
+  ] },
+
+  { id: 'perform', no: 23, title: 'Play it your way', sub: 'Your song, live', color: 'yellow', writes: true, warn: 'In this lesson you play your sections live. Your saved sections stay as they are, but the loop you are working on is replaced by them.', steps: [
+    { say: 'The same song twice. In which one is somebody playing it right now?', game: { clips: ['live-no', 'live-yes'], right: 1,
+      yes: 'Yes! Somebody is making choices.', no: 'Listen for surprises: something stops, something stutters, something comes back.' }, more: 'You don’t need more notes to perform. You need moments.' },
+    STOP, HOME, NEEDS((c) => (L(c).stored & 3) === 3, 'This lesson needs a verse and a chorus. Do the lesson “Verse and chorus” first, and then come back.'), LOOPMODE,
+    { say: 'Hold SAVE and press key 2, to start from your chorus.', hi: ['SAVE', 'w2'], goal: (c) => L(c).section === 1, skip: (c) => L(c).section === 1 && !L(c).mutes },
+    { ...BEAT, say: 'Let go of SAVE and press PLAY.' },
+    { say: (c) => (c.real ? 'Free your hands: hold GLO, tap HOME, and let go of both. The screen says LOCK. Now switch tracks off and on with keys 1 to 4, four times.' : 'Free your hands: click the little lock under GLO. Now switch tracks off and on with keys 1 to 4, four times.'), hi: ['GLO', 'HOME', ...W(1, 2, 3, 4)], noHow: true, goal: changes(4), more: 'On a real FM-1 you lock a button like this: hold it, tap HOME, and let go of both. The button blinks. It works with FX, SEQ, SAVE and the others too.' },
+    { say: (c) => `${c.real ? '' : 'Lock GLO again. '}Now with good timing: count one, two, three, four, and press a key exactly on “one”. Three times.`, hi: ['GLO', ...W(1, 2, 3, 4)], noHow: true, goal: onOne, tell: (c) => c.bag.late || null, more: 'A little early is better than a little late. Watch the four small lights next to PLAY on the screen, or listen for the first kick.' },
+    { ...UNLOCK, say: 'Tap GLO to unlock it. Then press HOME until you see your four tracks.' },
+    { say: (c) => (c.real ? 'Now lock the effects: hold FX, tap HOME, and let go of both. One hand plays the keys, the other turns KNOB 1. Try three effects.' : 'Now lock the effects: click the little lock under FX. Hold a few keys, and turn KNOB 1 in between. Try three effects.'), hi: ['FX', 'HOME', 'KNOB 1', ...ALLW], noHow: true, goal: (c) => { const s = c.bag.p ||= new Set(); if (L(c).punch) s.add(L(c).punch); return [Math.min(s.size, 3), 3]; }, more: 'Turn KNOB 1 back until it says OFF when you are done.' },
+    { ...UNLOCK, say: 'Tap FX to unlock it. Then press HOME until you see your four tracks.' },
+    { say: 'Make a small plan. How do you start? Where is the break? Where is the big moment? How do you end?', hi: [], more: 'An example: start with the verse. After four bars, the chorus. Then take the drums away, use one effect, bring everything back, and stop.' },
+    { say: 'Your stage! Play for a minute: change the section, switch a track off or on, and use an effect. Press PLAY when you are done.', hi: ['SAVE', 'GLO', 'FX', 'PLAY'], noHow: true, goal: show, tell: showLeft, more: 'Let go of each button before you hold the next one. Nobody hears it, so anything goes. Something went wrong? Do it again, and it is on purpose.' },
+    { ...BEAT, say: 'Good musicians do it twice. Press PLAY, and try the same plan again, a little better.', skip: undefined, more: 'Is somebody around? Play it to them. That changes everything.' },
+    { say: 'Play as long as you like. Press Next when you are done.', hi: ['SAVE', 'GLO', 'FX'], noHow: true, more: 'Do you want to keep a performance? Hold SAVE and press key 14 before you start. SLOOP writes down which sections you play, and for how long. Effects and switched tracks are not written down.' },
+    { say: 'Press PLAY to stop.', hi: ['PLAY'], goal: (c) => !L(c).playing, skip: (c) => !L(c).playing },
+    { ...ALLON, say: 'Tidy up: hold GLO and press the dark tracks, until all four are on again.' },
+    { say: 'That was a performance. You chose the moments, and nobody else would have played it like that.', more: 'This is all that a DJ or a live act does: a few good parts, and the right moment for each.' },
+  ] },
+
+  { id: 'finish', no: 24, title: 'Finish it', sub: 'Your first finished song', color: 'orange', writes: true, warn: 'In this lesson you make small changes to your saved sections, and finish your song.', steps: [
+    { say: 'Today you finish a song. Not a perfect one: a finished one. That is what most people never do.', more: 'Every musician has a drawer full of loops. You learn more from one finished song than from ten great beginnings.' },
+    STOP, HOME, NEEDS((c) => L(c).stored === 15, 'Your song needs four parts: a verse, a chorus, an intro and an ending. Do the lesson “Start, middle, end” first, and then come back.'),
+    SONGMODE,
+    { ...LISTEN, say: 'Let go of SAVE and press PLAY. Listen to the end, and touch nothing. Pretend that somebody else made it.' },
+    { say: 'What stood out? Write down three small things that you want to change. Only three!', hi: [], more: 'For example: the tune is too quiet. The verse is too long. The beat is boring. The ending comes too suddenly. Something is too loud. If you can’t think of three, two is fine.' },
+    LOOPMODE,
+    { say: 'The first one. In which part did you hear it? Hold SAVE and press its key: 1 verse, 2 chorus, 3 intro, 4 ending.', hi: ['SAVE', ...W(1, 2, 3, 4)], more: 'Now that part is your loop, and you can work on it. Press PLAY to hear it.' },
+    { say: 'Change that one thing, and nothing else. Open “Tell me more” if you forgot how.', hi: [], more: 'Too loud or too quiet: hold GLO and turn the knob of that track. A track too many: hold GLO and press its key. Boring beat: hold SEQ and change a step. Wrong note: tap SEQ, find it with KNOB 1, and turn KNOB 2. Dull sound: hold FX and turn KNOB 4. Too close: tap FX and turn KNOB 4. A part is too long: that is on the song page. Tap SAVE on the screen with the four tracks, pick the part with KNOB 1, turn KNOB 3, and tap SAVE again.' },
+    { say: 'Better? Keep it: hold SAVE and press the key below, twice. That is 5 for the verse, 6 chorus, 7 intro, 8 ending.', hi: ['SAVE', ...W(5, 6, 7, 8)], more: 'Not better? Then load the part again, and the old one is back. Be careful to press the right key: it replaces that section.' },
+    { say: 'Do the same for the other two: load the part, change one thing, keep it. Then stop. Really!', hi: ['SAVE'], noHow: true, more: 'Load with SAVE and keys 1 to 4. Keep with SAVE and keys 5 to 8, twice. You will hear more things you could change. Write them down for your next song.' },
+    { ...STOP, say: 'Press PLAY to stop your loop.' },
+    SONGMODE,
+    { ...LISTEN, say: 'Now the final version. Let go of SAVE, press PLAY, and enjoy it to the end.' },
+    { ...LOOPMODE, say: 'Hold SAVE and press key 13, to go back to your loop.' },
+    { say: 'Your song needs a name. The first one that comes to your mind is usually right. Say it out loud!', hi: [], more: 'No idea? Take the weather, the day, or what you had for breakfast. Many famous songs got their names like that.' },
+    { say: (c) => (c.real ? 'Keep it safe: click “FM-1 connected” at the top of this page, and then “Save a backup”. That file is your song.' : 'Your song is saved in this browser, on this computer. It stays there until you erase it, or clear your browser’s data.'), hi: [], more: 'An FM-1 holds one song with four sections. To start a new one without losing this one, make a backup of your real FM-1 first. SLOOP’s own editor can put it back.' },
+    { say: 'One last thing: play it to somebody. Today, not when it is better.', hi: [], more: 'You may hear every little mistake. They will hear a song that you made.' },
+    { say: 'You started with a single key. Now you have a beat, a bass, chords, a tune, a verse, a chorus, and a finished song. You are a musician.', more: 'What now? Make a second song, and make it different: faster or slower, sad instead of happy, or without any drums. It will take you half the time.' },
   ] },
 ];

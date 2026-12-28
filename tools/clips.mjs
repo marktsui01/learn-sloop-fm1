@@ -44,7 +44,36 @@ const put = (p, t, len, notes) => { const cmd = (...a) => { p.send([0xF0, 0x7D, 
 const TUNE = [[1, 64], [3, 67], [5, 69, 3], [9, 67, 2], [12, 64, 3]];
 const sing = (len, notes) => { const p = start(); p.enc(0, 20); p.drums(); p.chords([5, 9, 10, 8]); p.bass([5, 9, 10, 8]); p.track(2); p.hold(7, () => { for (let i = 0; i < 25; i++) p.enc(KNOB[2], -1); }); put(p, 2, len, notes); return p.loop(); };
 const ARP = [[60, 64, 67], [67, 71, 74], [69, 72, 76], [65, 69, 72]].flatMap((c, b) => Array.from({ length: 16 }, (_, i) => [b * 16 + i + 1, c[[0, 1, 2, 1][i % 4]]]));
+// lessons 17 to 24: a whole band, written over the cable; opt: how the parts are placed
+const CH = [[60, 64, 67], [67, 71, 74], [69, 72, 76], [65, 69, 72]];
+const param = (p, t, id, v) => { v += 8192; p.send([0xF0, 0x7D, 0x46, 0x4C, 31, t, id, v & 127, v >> 7, 0xF7]); p.run(15); };
+const LINE = [0, 16, 32, 48].flatMap((o, b) => [...TUNE.slice(0, 4), b % 2 ? [12, 60, 4] : [12, 62, 3]].map(([s, n, l]) => [s + o, n, l]));
+const group = ({ bass = -24, up = 12, chord = 0, levels = [104, 78, 104], hats = false } = {}) => {
+  const p = start(); p.enc(0, 20); p.drums(); if (hats) p.beat([[6, [3, 7, 11, 15]]]);
+  put(p, 0, 64, CH.flatMap((c, b) => [0, 6, 8, 14].map((s) => [b * 16 + s + 1, c[0] + bass, 2])));
+  put(p, 1, 64, CH.flatMap((c, b) => [[b * 16 + 1, c.map((n) => n + chord), 15]]));
+  put(p, 2, 64, LINE.map(([s, n, l]) => [s, n + up, l])); levels.forEach((v, t) => param(p, t, 0, v)); p.tap(8, 60, 300); return p;
+};
+// keys pressed while a layer button is held, taking exactly ms in all
+const layer = (p, btn, keys, ms = 0) => { const t = p.ms; p.key(btn, 1); p.run(120); for (const n of keys) p.tap(k(n), 60, 40); p.key(btn, 0); p.run(Math.max(20, ms - (p.ms - t))); };
+const GLO = 7, FX = 2;
 const CLIPS = {
+  'room-crowd': () => group({ bass: 0, up: 0, levels: [104, 104, 96] }).loop(),
+  'room-space': () => group().loop(),
+  'shape-short': () => { const p = group(); layer(p, GLO, [1, 3, 4]); for (const [id, v] of [[1, 0], [2, 58], [3, 0], [4, 40]]) param(p, 1, id, v); return p.loop(); },
+  'shape-long': () => { const p = group(); layer(p, GLO, [1, 3, 4]); for (const [id, v] of [[1, 84], [2, 100], [3, 110], [4, 100], [50, -28]]) param(p, 1, id, v); return p.loop(); },
+  'far-near': () => { const p = group({ up: 0 }); layer(p, GLO, [1, 2, 4]); param(p, 2, 36, 0); param(p, 2, 35, 0); return p.loop(); },
+  'far-away': () => { const p = group({ up: 0 }); layer(p, GLO, [1, 2, 4]); param(p, 2, 36, 120); param(p, 2, 35, 30); return p.loop(); },
+  'drop-no': () => group().loop(6),
+  // two bars, two without drums and bass (the second one through the high-pass sweep), and everything back
+  'drop-yes': () => { const p = group(); return p.loop(6, 110, (bar) => { p.run(2 * bar - 240); layer(p, GLO, [1, 4], bar + 120); p.key(FX, 1); p.run(120); p.key(k(10), 1); p.run(bar - 420); p.key(k(10), 0); p.key(FX, 0); p.run(100); layer(p, GLO, [1, 4]); p.run(2 * bar); }); },
+  'song-flat': () => group({ hats: true }).loop(8),
+  // a verse without the bass, the tune and the open hats, then the chorus (sections A and B)
+  'song-lift': () => { const p = group(); layer(p, GLO, [1, 3]); p.hold(9, () => p.tap(k(5))); layer(p, GLO, [1, 3]); p.beat([[6, [3, 7, 11, 15]]]); p.hold(9, () => p.tap(k(6))); p.hold(9, () => p.tap(k(1))); p.run(300); return p.loop(8, 110, (bar) => { p.run(3.4 * bar); layer(p, 9, [2]); p.run(4.6 * bar - 400); }); },
+  'end-cut': () => group().loop(3.3),
+  'end-soft': () => { const p = group(); for (const [id, v] of [[4, 100], [36, 100]]) param(p, 1, id, v); return p.record(() => { const bar = 240000 / 110; p.tap(PLAY, 60, 0); p.run(2 * bar - 300); layer(p, GLO, [4], bar); layer(p, GLO, [1], bar * 0.9); p.tap(PLAY, 60, 0); p.track(2); p.hold(SEL, () => p.enc(KNOB[1], 1)); p.key(k(5), 1); p.run(1500); p.key(k(5), 0); p.run(2200); }); },
+  'live-no': () => group().loop(6),
+  'live-yes': () => { const p = group(); return p.loop(6, 110, (bar) => { p.run(bar - 240); layer(p, GLO, [2, 3], bar); layer(p, GLO, [2, 3], bar * 0.72); p.key(FX, 1); p.run(60); p.key(k(5), 1); p.run(bar * 0.26); p.key(k(5), 0); p.key(FX, 0); p.run(60); layer(p, GLO, [4], bar * 0.75); p.key(FX, 1); p.run(60); p.key(k(7), 1); p.run(bar * 0.2); p.key(k(7), 0); p.key(FX, 0); p.run(40); layer(p, GLO, [4]); p.run(2 * bar); }); },
   'tune-lost': () => sing(64, [[1, 76], [4, 62], [6, 69, 2], [9, 60], [12, 74, 2], [17, 67], [18, 79], [23, 64, 3], [28, 72], [33, 62, 2], [36, 76], [39, 67], [43, 60], [46, 81, 2], [51, 69], [53, 62], [58, 74, 3], [63, 64]]),
   'tune-hum': () => sing(64, [0, 16, 32, 48].flatMap((o, b) => [...TUNE.slice(0, 4), b % 2 ? [12, 60, 4] : [12, 62, 3]].map(([s, n, l]) => [s + o, n, l]))),
   'tune-flat': () => sing(32, [64, 67, 69, 67, 64, 62, 64, 67, 69, 72, 69, 67, 64, 62, 62, 60].map((n, i) => [2 * i + 1, n, 1])),
@@ -68,11 +97,12 @@ const CLIPS = {
   'bass-lost': () => band([5, 9, 10, 8], [{ any: 8 }, { any: 13 }, { any: 5 }, { any: 13 }]),   // black keys: C#, F#, A#, F#
   'bass-right': () => band([5, 9, 10, 8], [5, 9, 10, 8]),
 };
+const loudest = (pcm, w = 48000) => { let m = 0.01; for (let i = 0; i + w <= pcm.length; i += w) { let e = 0; for (let j = i; j < i + w; j++) e += pcm[j] ** 2; m = Math.max(m, Math.sqrt(e / w)); } return m; };          // the loudest half second
 for (const [name, make] of Object.entries(CLIPS)) {
   if (process.argv[2] && process.argv[2] !== name) continue;
   const t = make(), n = t.length / 2 * 128, pcm = new Float32Array(2 * n);
   for (let i = 0; i < t.length / 2; i++) for (let j = 0; j < 128; j++) { pcm[2 * (i * 128 + j)] = t[2 * i][j]; pcm[2 * (i * 128 + j) + 1] = t[2 * i + 1][j]; }
-  const len = n / 44100;
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', '44100', '-ac', '2', '-i', '-', '-af', `loudnorm=I=-16:TP=-1.5,afade=t=out:st=${(len - 0.5).toFixed(2)}:d=0.5`, '-ar', '44100', '-ac', '1', '-b:a', '64k', '-map_metadata', '-1', new URL(`../clips/${name}.mp3`, import.meta.url).pathname], { input: Buffer.from(pcm.buffer), maxBuffer: 1e9 });
+  const len = n / 44100, loud = /^(drop|song|end|live)-/.test(name) ? `volume=${(0.2 / loudest(pcm)).toFixed(3)}` : 'loudnorm=I=-16:TP=-1.5';          // (loud and soft are the point of some)
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', '44100', '-ac', '2', '-i', '-', '-af', `${loud},afade=t=out:st=${(len - 0.5).toFixed(2)}:d=0.5`, '-ar', '44100', '-ac', '1', '-b:a', '64k', '-map_metadata', '-1', new URL(`../clips/${name}.mp3`, import.meta.url).pathname], { input: Buffer.from(pcm.buffer), maxBuffer: 1e9 });
   console.log(name, len.toFixed(1), 's');
 }

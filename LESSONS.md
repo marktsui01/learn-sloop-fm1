@@ -3,7 +3,7 @@
 **Learn to make music from zero, with SLOOP on the FM-1.** You do not need to read music, play the piano or know any music
 words. By the end you can make a simple song that you like, and say why it works.
 
-**Built so far: lessons 1 to 16.** Lessons 6 to 16 have listening games, and the virtual FM-1 keeps its song between visits. Everything else is an outline. It is written for SLOOP 2.8.5, and section numbers (§) point to
+**All 24 lessons are built.** Lessons 6 to 23 have listening games, and the virtual FM-1 keeps its song between visits. Everything else is an outline. It is written for SLOOP 2.8.5, and section numbers (§) point to
 its [guide](https://github.com/isod89/sloop-fm1/blob/v2.8.5/GUIDE.md).
 
 # 1. How it teaches
@@ -59,7 +59,7 @@ asks *you*: "Listen to the whole loop once. What would you change?" It does not 
 
 **Challenge 3: happy, then sad.** Make a four-chord loop with a tune. Then change its mood without starting again.
 
-## Part 4: Choose and shape sounds
+## Part 4: Choose and shape sounds (built)
 
 | # | Lesson | Musical idea | On SLOOP | Guide |
 | --- | --- | --- | --- | --- |
@@ -69,7 +69,7 @@ asks *you*: "Listen to the whole loop once. What would you change?" It does not 
 
 **Challenge 4: same notes, new song.** Without changing one note, make your song feel like night instead of day.
 
-## Part 5: From a loop to a song
+## Part 5: From a loop to a song (built)
 
 | # | Lesson | Musical idea | On SLOOP | Guide |
 | --- | --- | --- | --- | --- |
@@ -208,7 +208,6 @@ and song mode.
 These need a Next button:
 
 - MASTER, which page is on the screen, and locked layers.
-- The reverb throw (tried: not reported), and probably the echo throw.
 - Changes on the SONG screen (tried with one knob: not reported).
 
 Still to try: TEXTURE, the exact values of a drum's tune and decay, muting a single drum, the visualiser and the HOME menu.
@@ -235,6 +234,11 @@ Whether something *sounds good* is never checked: the page asks you instead.
 - On the NOTES page, PITCH goes through every note, not only the scale: name the ones that fit. The white keys write notes there.
 - The arpeggiator only plays keys that are held. It leaves recorded chords alone, so a dancing part has to be recorded.
 - With an empty loop, REC starts a free take. A lesson that records at the song's speed needs something in the loop.
+- A section remembers which tracks are switched off (not a solo). So a verse, an intro and an ending can all come from one loop.
+- Say “let go” after every section key: while SAVE stays held, more section keys make a chain, and nothing changes until it is released.
+- To leave a locked layer, tap its own button and then press HOME until the four tracks show. HOME alone can open the light show.
+- On the ENV page PRESETS does nothing: press HOME first.
+- Song mode needs all four sections as long as the song is the standard A B C D.
 - A fill condition belongs to the whole step, with every drum on it.
 - Never say "simply" or "just", and never use a music word before the learner has heard the thing.
 - If a step can fail, say what they will hear or see when it does.

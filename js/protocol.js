@@ -36,6 +36,7 @@ export const parse = {
     const f = a[1], g = a[2];
     return { playing: !!(f & 1), song: !!(f & 4), armed: !!(g & 1), canUndo: !!(g & 2), canRedo: !!(g & 4), freeTake: !!(g & 8), fill: !!(f & 16), fillNext: !!(f & 32),
       bpm: v14(a, 3), section: a[5] - 1, nextSection: a[6] - 1, mutes: a[9], solos: a[10], rec: a[11], sel: a[12], stored: a[19],
+      songPlays: !!(f & 8), songRec: !!(f & 64), chain: a[7], punch: a[13], entry: a[15], entries: a[16], throws: a[33] || 0,
       tracks: [0, 1, 2, 3].map((t) => ({ step: a[20 + 3 * t], len: a[21 + 3 * t], meter: a[22 + 3 * t] })) };
   },
   track(a) {
