@@ -42,7 +42,7 @@ export const parse = {
     return { sel: a[0], tracks: Array.from({ length: a[1] }, (_, t) => ({ engine: a[2 + 6 * t], preset: a[3 + 6 * t] })) };
   },
   // -> the notes (synth tracks) of a step
-  trackStep: (a) => ({ track: a[0], index: a[1], notes: Array.from(a.slice(3, 3 + a[2])), time: a[7] }),
+  trackStep: (a) => ({ track: a[0], index: a[1], notes: Array.from(a.slice(3, 3 + a[2])), time: a[7], repeat: (a[12] || 0) + 1 }),
   drumStep: (a) => ({ index: a[0], lanes: a[1] | a[2] << 7 | a[3] << 14 }),
   names(a) { const r = new Reader(a), o = { engine: r.b(), names: [] }; for (let n = r.b(); n > 0; n--) o.names.push(r.s()); return o; },
   desc(a) {

@@ -6,11 +6,15 @@ import { CMD, Link, parse, v14, backup } from './protocol.js';
 export const LANES = ['Kick', 'Kick 2', 'Snare', 'Clap', 'Hat', 'Open hat', 'Pedal hat', 'Rim', 'Snare 2', 'Low tom', 'Hi tom', 'Crash', 'Ride', 'Shaker', 'Conga', 'Cowbell'];
 export const LANE_NOTE = [36, 35, 38, 39, 42, 46, 44, 37, 40, 43, 48, 49, 51, 70, 63, 56];
 
+// what a synth track is set to, by SLOOP's parameter numbers (firmware core.h)
+const PAR = { root: 25, scale: 26, keys: 27, div: 30, voice: 37, chord: 49 };
+
 export class Session {
   constructor(send, onEvent, { pollMs = 120 } = {}) {
     this.link = new Link(send, { onPush: (c, a) => this.push(c, a) });
     this.emit = onEvent; this.pollMs = pollMs; this.live = null; this.info = null;
-    this.tracks = []; this.names = []; this.kits = []; this.drums = new Array(64).fill(0); this.synth = [0, 1, 2].map(() => new Array(64).fill(null));
+    this.tracks = []; this.names = []; this.kits = []; this.drums = new Array(64).fill(0); this.synth = [0, 1, 2].map(() => new Array(64).fill(null)); this.repeats = [0, 1, 2].map(() => new Array(64).fill(1));
+    this.set = [{}, {}, {}]; this.held = new Set();
     this.misses = 0; this.paused = false; this.stepsRead = false;
   }
   // rejects when nothing that speaks SLOOP's protocol answers
@@ -19,6 +23,7 @@ export class Session {
     if (this.info.protocol < 12) throw Object.assign(new Error('old firmware'), { code: 'old', version: this.info.version });
     await this.link.request(CMD.WATCH, [3]);
     await this.readTracks();
+    await this.readSettings();
     await this.poll();
     this.loop();
     return this.info;
@@ -60,40 +65,55 @@ export class Session {
     }
     this.tracks = t.tracks;
   }
+  // key, scale, chord mode and so on of the three synth tracks -> set[track]
+  async readSettings() {
+    for (const t of [0, 1, 2]) for (const [name, id] of Object.entries(PAR)) this.set[t][name] = v14(await this.link.request(CMD.TRACK_PARAM, [t, id], { match: (a) => a[0] === t && a[1] === id }), 2);
+  }
+  refreshSettings() {                       // (one turn of a knob can change all three tracks)
+    clearTimeout(this.setTimer);
+    this.setTimer = setTimeout(() => this.readSettings().then(() => this.emit({ type: 'settings' })).catch(() => {}), 60);
+  }
   // which steps play: all four tracks, up to each one's length
-  async readSteps(which = [0, 1, 2, 3]) {
+  async readSteps(which = [0, 1, 2, 3], pushed = false) {
     for (const t of which) {
       const len = this.live?.tracks[t].len || 16;
       for (let i = 0; i < len; i++) {
         if (t === 3) this.drums[i] = parse.drumStep(await this.link.request(CMD.DRUM_STEP, [i], { match: (a) => a[0] === i })).lanes;
-        else this.synth[t][i] = parse.trackStep(await this.link.request(CMD.TRACK_STEP, [t, i], { match: (a) => a[0] === t && a[1] === i })).notes;
+        else {
+          const s = parse.trackStep(await this.link.request(CMD.TRACK_STEP, [t, i], { match: (a) => a[0] === t && a[1] === i }));
+          this.synth[t][i] = s.notes; this.repeats[t][i] = s.repeat;
+        }
       }
       (t === 3 ? this.drums : this.synth[t]).fill(t === 3 ? 0 : null, len);
     }
     if (which.length === 4) this.stepsRead = true;
-    this.emit({ type: 'steps' });
+    this.emit({ type: 'steps', pushed });
   }
   isEmpty() { return this.drums.every((l) => !l) && this.synth.every((t) => t.every((s) => !s?.length)); }
   refreshSteps() {                          // (many pushes in a row: one read)
     clearTimeout(this.stepTimer);
-    this.stepTimer = setTimeout(() => this.live && this.readSteps([this.live.sel]).catch(() => {}), 60);
+    this.stepTimer = setTimeout(() => this.live && this.readSteps([this.live.sel], true).catch(() => {}), 60);
   }
   push(cmd, a) {
     if (cmd === CMD.STEP_CHANGED) this.refreshSteps();
     else if (cmd === CMD.RELOAD) {
       this.kitDirty = true;
       this.readTracks().then(() => this.emit({ type: 'sound', engine: a[0], preset: a[1], track: a[2] })).catch(() => {});
-      this.refreshSteps();
+      this.refreshSteps(); this.refreshSettings();
     } else if (cmd === CMD.CHANGED) {
       const kit = a[0] === 0 && a[1] === this.info?.pE0 && this.live?.sel === 3;
       if (kit) { this.kitDirty = true; this.readTracks().then(() => this.emit({ type: 'sound', track: 3, preset: v14(a, 2) })).catch(() => {}); }
-      else this.emit({ type: 'param', scope: a[0], id: a[1], value: v14(a, 2) });
+      else {
+        this.emit({ type: 'param', scope: a[0], id: a[1], value: v14(a, 2) });
+        if (a[0] === 0 && Object.values(PAR).includes(a[1])) this.refreshSettings();
+      }
     }
   }
   // every MIDI message from the FM-1
   receive(d) {
     if (d[0] === 0xF0) this.link.receive(d);
     else if ((d[0] & 0xF0) === 0x90 || (d[0] & 0xF0) === 0x80) {
+      (d[0] & 0xF0) === 0x90 && d[2] ? this.held.add(d[1]) : this.held.delete(d[1]);
       this.emit({ type: 'note', on: (d[0] & 0xF0) === 0x90 && d[2] > 0, note: d[1], vel: d[2], channel: (d[0] & 15) + 1 });
     }
   }

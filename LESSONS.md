@@ -3,7 +3,7 @@
 **Learn to make music from zero, with SLOOP on the FM-1.** You do not need to read music, play the piano or know any music
 words. By the end you can make a simple song that you like, and say why it works.
 
-**Built so far: lessons 1 to 5.** Everything else is an outline. It is written for SLOOP 2.8.5, and section numbers (§) point to
+**Built so far: lessons 1 to 5 and 10 to 13**, with listening games, and the virtual FM-1 keeps its song between visits. Everything else is an outline. It is written for SLOOP 2.8.5, and section numbers (§) point to
 its [guide](https://github.com/isod89/sloop-fm1/blob/v2.8.5/GUIDE.md).
 
 # 1. How it teaches
@@ -45,13 +45,13 @@ asks *you*: "Listen to the whole loop once. What would you change?" It does not 
 
 **Challenge 2: make people nod.** You get a stiff beat to build. Make it groove, and leave at least four steps empty.
 
-## Part 3: Chords and tunes
+## Part 3: Chords and tunes (10 to 13 built)
 
 | # | Lesson | Musical idea | On SLOOP | Guide |
 | --- | --- | --- | --- | --- |
 | 10 | Home | one note feels like home; major and minor have different moods | the song's key and scale (SEL), white keys only | §11 |
 | 11 | Home and away | some chords rest, others want to move | one-finger chords (SEL + KNOB 1) | §11 |
-| 12 | Four chords | a short round of chords can carry a whole song | four one-bar steps, one chord on each; VLEAD to join them smoothly | §10, §11 |
+| 12 | Four chords | a short round of chords can carry a whole song | four one-bar steps, one chord on each (VLEAD, to join them smoothly, is not in the lesson yet) | §10, §11 |
 | 13 | The bass follows | the bass plays each chord's main note, then has some fun | the same keys on track 1 | §11 |
 | 14 | A tune you can hum | say it, say it again, change the ending | a five-note scale on track 3, REC | §8, §11 |
 | 15 | Make it better | a good tune breathes; long and short notes matter | the NOTES page: pitch, length, force | §10 |
@@ -217,12 +217,11 @@ Whether something *sounds good* is never checked: the page asks you instead.
 
 # 6. The order to build it
 
-1. **Keep the song between visits.** The virtual FM-1 forgets everything when the page is closed or reloaded, so a song could not
-   grow from lesson to lesson. SLOOP's own autosave works in it, and its memory can be saved and put back (tried: the tempo and
-   the beat came back). It still has to be added to the page. A real FM-1 already keeps its song.
+1. **Keep the song between visits.** Done: the page keeps the virtual FM-1's memory in the browser each time SLOOP saves. A real
+   FM-1 already keeps its song.
 2. **Try lessons 1 to 3 on a real FM-1.** Everything else depends on that connection.
 3. **Add the musical ideas and listening games to lessons 1 to 5.**
-4. **Lessons 10 to 13.** This is where someone who is not a musician first makes something that sounds like a song. If this part
+4. **Lessons 10 to 13.** Built, but nobody new to music has tried them yet. This is where someone who is not a musician first makes something that sounds like a song. If this part
    works for you, the rest will too.
 5. **The rest of the course,** in order, and "How do I…?" as the lessons arrive.
 6. **Deep dives,** starting with whichever ones people ask for.

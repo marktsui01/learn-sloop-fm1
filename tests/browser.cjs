@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Plays the lessons in Chromium with the page's own controls. node tests/browser.cjs [a|b|c|real] [a page.html, or the address of a published site]
+// Plays the lessons in Chromium with the page's own controls. node tests/browser.cjs [a|b|c|d|e|real|real2] [a page.html, or the address of a published site]
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '..'), part = process.argv[2] || 'a', file = process.argv[3], shots = process.env.SHOTS;
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
@@ -11,7 +11,7 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? '  ok  ' : ' 
   const b = await chromium.launch(/^https:/.test(file) && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}), cx = await b.newContext({ viewport: { width: 1360, height: 860 }, acceptDownloads: true }), p = await cx.newPage();
   p.on('pageerror', (e) => { bad++; console.log('  PAGE ERROR', e.message); }); p.on('console', (m) => m.type() === 'error' && console.log('  console:', m.text()));
   let sim = null;
-  if (part === 'real') {                       // a "real" FM-1: the firmware in Node, behind a stand-in for Web MIDI
+  if (part.startsWith('real')) {               // a "real" FM-1: the firmware in Node, behind a stand-in for Web MIDI
     const { Sim } = await import('./sim.mjs'); sim = new Sim();
     await p.exposeFunction('toFm1', (d) => { setTimeout(() => sim.send(d), 25); });     // (a slow cable: reading the loop takes seconds)
     sim.onmidi = (d) => { const a = [...d]; p.evaluate((x) => window.__in.onmidimessage?.({ data: Uint8Array.from(x) }), a).catch(() => {}); };
@@ -25,7 +25,7 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? '  ok  ' : ' 
   const wait = (ms) => p.waitForTimeout(ms), say = () => p.textContent('#say');
   const el = (n) => /^w\d+$/.test(n) ? p.locator('.key.white').nth(+n.slice(1) - 1) : p.locator('.btn', { hasText: new RegExp(`^${n.replace('+', '\\+')}$`) });
   // the learner's hands: on the page, or on the "real" FM-1
-  const ID = { 'OCT−': 0, 'OCT+': 1, FX: 2, SEL: 3, ENV: 4, LFO: 5, EDIT: 6, GLO: 7, HOME: 8, SAVE: 9, ARP: 10, SEQ: 11, PLAY: 12, REC: 13 }, WK = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26], ENC = { SELECT: 0, ALGORITHM: 1, 'KNOB 4': 5, PRESETS: 6 };
+  const ID = { 'OCT−': 0, 'OCT+': 1, FX: 2, SEL: 3, ENV: 4, LFO: 5, EDIT: 6, GLO: 7, HOME: 8, SAVE: 9, ARP: 10, SEQ: 11, PLAY: 12, REC: 13 }, WK = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26], ENC = { SELECT: 0, ALGORITHM: 1, 'KNOB 1': 2, 'KNOB 2': 3, 'KNOB 3': 4, 'KNOB 4': 5, PRESETS: 6 };
   const id = (n) => (n[0] === 'w' ? 14 + WK[n.slice(1) - 1] : ID[n]);
   const tap = async (n) => { if (sim) { sim.key(id(n), 1); await wait(90); sim.key(id(n), 0); } else { const x = await el(n).boundingBox(); await p.mouse.move(x.x + x.width / 2, x.y + x.height / 2); await p.mouse.down(); await wait(90); await p.mouse.up(); } await wait(130); };
   const turn = async (n, k) => { for (let i = 0; i < Math.abs(k); i++) { if (sim) sim.x.fm1_enc(ENC[n], Math.sign(k)); else await p.click(`[aria-label="${n} ${k > 0 ? 'right' : 'left'}"]`); await wait(100); } };
@@ -40,8 +40,8 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? '  ok  ' : ' 
     try { await p.waitForFunction((t) => document.getElementById('coach').classList.contains('done') || document.getElementById('say').textContent !== t, s, { timeout: limit }); await p.waitForFunction((t) => document.getElementById('say').textContent !== t || document.getElementById('party').open, s, { timeout: 4000 }); ok(true, `done:  ${text}`); }
     catch { ok(false, `did not complete: ${text}`); if (shots) await p.screenshot({ path: `${shots}/fail.png` }); throw new Error('stuck'); }
   };
-  const finish = async (n) => { await p.waitForSelector('#party[open]', { timeout: 5000 }); ok(true, `lesson ${n} finished`); await p.click('#partyHome'); await wait(200); ok(await p.locator('.card').nth(n - 1).evaluate((e) => e.classList.contains('got')), `lesson ${n} has its star`); };
-  const lesson = async (n) => { console.log(`lesson ${n}`); await p.locator('.card').nth(n - 1).click(); };
+  const finish = async (n) => { await p.waitForSelector('#party[open]', { timeout: 5000 }); ok(true, `lesson ${n} finished`); await p.click('#partyHome'); await wait(200); ok(await p.locator('.card', { has: p.locator('.n', { hasText: new RegExp(`^${n}$`) }) }).evaluate((e) => e.classList.contains('got')), `lesson ${n} has its star`); };
+  const lesson = async (n) => { console.log(`lesson ${n}`); await p.locator('.card', { has: p.locator('.n', { hasText: new RegExp(`^${n}$`) }) }).click(); };
   const shot = (n) => shots && p.screenshot({ path: `${shots}/${n}.png` });
   const ready = async () => { if (!sim) await p.waitForSelector('#power', { state: 'hidden', timeout: 30000 }); await p.waitForFunction(() => document.getElementById('say').textContent !== 'One moment…'); await wait(300); };
   const L = {
@@ -70,11 +70,51 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? '  ok  ' : ' 
       await step('PLAY to stop', () => tap('PLAY')); await step('section A', () => hold('SAVE', 'w5')); await step('make a change', async () => { await turn('ALGORITHM', 2); await wait(400); await turn('PRESETS', 1); }); await step('section B', () => hold('SAVE', 'w6'));
       await step('press PLAY', () => tap('PLAY')); await step('key 1 for section A', () => hold('SAVE', 'w1')); await step('key 2 for section B', () => hold('SAVE', 'w2')); await step('Verse and chorus'); await finish(5); },
   };
+  // turning a knob while a button is held, and the parts that lessons 10 to 13 share
+  const holdTurn = async (n, knob, k) => { if (!sim) await hold(n); if (sim) { sim.key(id(n), 1); await wait(450); } await turn(knob, k); if (sim) { sim.key(id(n), 0); await wait(200); } };
+  const free = async (n) => { if (!sim && await p.getAttribute(`[aria-label="Keep ${n} held down"]`, 'aria-pressed') === 'true') await p.click(`[aria-label="Keep ${n} held down"]`); await wait(200); };
+  const long = async (n, ms) => { if (sim) { sim.key(id(n), 1); await wait(ms); sim.key(id(n), 0); } else { const x = await el(n).boundingBox(); await p.mouse.move(x.x + x.width / 2, x.y + x.height / 2); await p.mouse.down(); await wait(ms); await p.mouse.up(); } await wait(150); };
+  const has = async (t) => (await say()).includes(t);
+  const game = async (text, i, verdict) => {
+    await p.waitForFunction((t) => document.getElementById('say').textContent.includes(t), text, { timeout: 12000 });
+    await p.locator('.choose').nth(i).click(); ok((await p.textContent('#verdict')).includes('Listen to both'), 'the game asks to listen first');
+    for (const k of [0, 1]) { await p.locator('.play').nth(k).click(); await wait(500); ok(await p.locator('.play').nth(k).getAttribute('aria-pressed') === 'true', `clip ${k + 1} plays`); }
+    await p.locator('.choose').nth(i).click(); ok((await p.textContent('#verdict')).includes(verdict), `answer: ${verdict}`); await shot('game'); await p.click('#next'); await p.waitForFunction((t) => !document.getElementById('say').textContent.includes(t), text);
+  };
+  const put = async (k, i) => { await free('SEQ'); await tap('w' + k); await hold('SEQ', 'w' + i); };
+  Object.assign(L, {
+    10: async () => { await lesson(10); await ready(); await game('Which one sounds finished', 1, 'came home'); if (await has('Press PLAY to stop')) await step('Press PLAY', () => tap('PLAY')); if (await has('track 3')) await step('track 3', () => turn('ALGORITHM', 2));
+      await step('says MAJ', () => holdTurn('SEL', 'KNOB 2', 1)); await step('says WHITE', () => holdTurn('SEL', 'KNOB 3', 2)); await step('Eight notes', async () => { for (const k of [5, 6, 7, 8, 9, 8, 7, 6]) await tap('w' + k); });
+      await step('is home. Play it three', async () => { await tap('w6'); for (let i = 0; i < 3; i++) await tap('w5'); }); await step('go for a walk', async () => { for (const k of [5, 7, 8, 9, 5]) await tap('w' + k); });
+      await step('stop on key 4', async () => { for (const k of [6, 7, 8, 4]) await tap('w' + k); }); await step('go somewhere', () => tap('w5')); await step('to MIN', () => holdTurn('SEL', 'KNOB 2', 1)); await shot('lesson10');
+      await step('walk home again', async () => { for (const k of [7, 6, 9, 5]) await tap('w' + k); }); await step('back to MAJ', () => holdTurn('SEL', 'KNOB 2', -1)); await step('called a scale'); await finish(10); },
+    11: async () => { await lesson(11); await ready(); await game('still waiting', 0, 'Most people'); if (await has('track 2')) await step('track 2', () => turn('ALGORITHM', sim ? 1 : -1)); if (await has('MAJ')) await step('MAJ', () => holdTurn('SEL', 'KNOB 2', 1));
+      await step('TRIAD', () => holdTurn('SEL', 'KNOB 1', 1)); await step('This is home', async () => { await long('w5', 300); await long('w5', 1400); }); await step('hold key 9', () => long('w9', 1400)); await shot('lesson11'); await step('Ahh', () => long('w5', 1400));
+      await step('sadder', async () => { await tap('w10'); await tap('w8'); }); await step('Play four chords', async () => { for (const k of [9, 5, 10, 8, 9]) await tap('w' + k); }); await step('Which ending'); await step('called a chord'); await finish(11); },
+    12: async (pick = 1) => { const o = pick ? [5, 10, 8, 9] : [5, 9, 10, 8]; await lesson(12); if (sim && await p.locator('#gate[open]').count()) { ok((await p.textContent('#gateText')).includes('track 2'), 'says what it replaces'); await p.click('#gateGo'); } await ready(); await game('different order', pick, 'Good choice'); if (await has('to stop')) await step('to stop', () => tap('PLAY')); await step('four tracks');
+      if (await has('track 2, the')) await step('track 2', () => turn('ALGORITHM', 1)); if (await has('Make room')) await step('Make room', () => long('REC', 2600)); if (await has('MAJ')) await step('MAJ', () => holdTurn('SEL', 'KNOB 2', 1)); if (await has('TRIAD')) await step('TRIAD', () => holdTurn('SEL', 'KNOB 1', 1));
+      await step('1BAR', () => holdTurn('SEQ', 'KNOB 2', 5)); await step('until it says 4', () => holdTurn('SEQ', 'KNOB 4', -12)); await step(`play key ${o[0]}`, () => put(o[0], 1));
+      await step(`play key ${o[1]}`, async () => { await put(6, 2); ok(await p.waitForSelector('#bars .off', { timeout: 8000 }).then(() => true, () => false), 'a wrong chord is marked'); await hold('SEQ', 'w2'); await put(o[1], 2); });
+      await step('the last two', async () => { await put(o[2], 3); await put(o[3], 4); }); await shot('lesson12'); await free('SEQ'); await step('gone round twice', () => tap('PLAY')); await step('You choose the sound', () => turn('PRESETS', 1)); await step('Too loud'); await step('Press PLAY to stop', () => tap('PLAY')); await step('progression'); await finish(12); },
+    13: async (pick = 1) => { const o = pick ? [5, 10, 8, 9] : [5, 9, 10, 8]; await lesson(13); await ready(); await game('does it belong', 1, 'the bass is lost'); await step('four tracks'); if (await has('track 1, the')) await step('track 1', () => turn('ALGORITHM', -3)); if (await has('good practice')) await step('good practice', () => long('REC', 2600));
+      await step('WHITE', () => holdTurn('SEL', 'KNOB 3', 2)); await step('1BAR', () => holdTurn('SEQ', 'KNOB 2', 5)); await step('until it says 4', () => holdTurn('SEQ', 'KNOB 4', -12)); ok(await has(`Yours are ${o.slice(0, 3).join(', ')} and ${o[3]}`), 'the bass follows the chords that were chosen');
+      await step('Here is the secret', () => put(o[0], 1)); await step('other three', async () => { for (const i of [1, 2, 3]) await put(o[i], i + 1); }); await free('SEQ'); await step('lean on', () => tap('PLAY'));
+      await step('until it says x4', async () => { if (sim) { sim.key(11, 1); await wait(450); sim.key(14, 1); await wait(200); await turn('KNOB 3', 3); sim.key(14, 0); sim.key(11, 0); } else { await p.click('[aria-label="Keep SEQ held down"]'); await wait(450); await el('w1').click({ modifiers: ['Shift'] }); await wait(200); await turn('KNOB 3', 3); } }); await shot('lesson13');
+      await step('You choose'); await step('balance'); await step('Press PLAY to stop', () => tap('PLAY')); await step('ground every song'); await finish(13); },
+  });
   try {
     await shot('home');
     if (part === 'a') { await L[1](); await L[2](); }
     if (part === 'c') { await L[4](); await L[5](); }
     if (part === 'b') await L[3]();
+    if (part === 'd') { await L[10](); await L[11](); }
+    if (part === 'e') {
+      await L[12](); await L[13](); await p.waitForFunction(() => document.getElementById('saved').textContent.includes('is saved'), null, { timeout: 40000 }).catch(() => {}); ok((await p.textContent('#saved')).includes('is saved'), 'says that the song is saved');
+      await p.reload(); await lesson(13); await ready(); await p.click('#next'); await step('four tracks'); ok(await has('good practice'), 'after a reload the bass line is still there: the lesson offers to make room');
+      await p.click('#next'); await p.waitForFunction(() => document.getElementById('say').textContent.includes('Here is the secret') || document.getElementById('say').textContent.includes('other three'), null, { timeout: 6000 }).catch(() => {}); ok(await has('Here is the secret') || await has('other three'), 'key, scale, 1BAR and 4 steps came back too'); await wait(300);
+      ok(await p.locator('#bars .on').count() === 4, 'all four bass notes are back');
+    }
+    if (part === 'real2') { await p.click('#connect'); await p.click('#connGo'); await p.waitForSelector('#connOn:not([hidden])', { timeout: 8000 }); await p.click('#connOn .x'); await L[12](0); await L[13](0); await shot('real2'); }
     if (part === 'real') {
       await p.click('#connect'); await shot('connect'); await p.click('#connGo'); await p.waitForSelector('#connOn:not([hidden])', { timeout: 8000 });
       ok((await p.textContent('#connStatus')).includes('SLOOP 2.8.5'), 'connected: ' + await p.textContent('#connStatus')); ok(await p.evaluate(() => window.__sysex), 'asked for SysEx');
@@ -86,6 +126,6 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? '  ok  ' : ' 
       await L[3](true, true); await shot('real');
       await p.evaluate(() => { window.__in.state = 'disconnected'; window.__acc.onstatechange(); }); await wait(400); ok(!await p.locator('#connect.on').count(), 'unplugging goes back to the virtual FM-1');
     }
-  } catch (e) { bad++; console.log('  STOPPED', e.message.split('\n')[0]); if (shots) await p.screenshot({ path: `${shots}/fail.png` }); }
+  } catch (e) { bad++; console.log('  STOPPED', e.message.split('\n').slice(0, 14).join('\n    ')); if (shots) await p.screenshot({ path: `${shots}/fail.png` }); }
   clearInterval(sim?.clock); await b.close(); srv.close(); console.log(bad ? `${bad} problem(s)` : 'all good'); process.exit(bad ? 1 : 0);
 })();

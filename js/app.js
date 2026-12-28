@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { LESSONS } from './lessons.js';
+import { LESSONS, barRight } from './lessons.js';
 import { Panel } from './panel.js';
 import { Session } from './session.js';
 import { VirtualFm1 } from './virtual.js';
@@ -11,11 +11,13 @@ const store = {
   set(k, v) { try { localStorage.setItem('learn-sloop.' + k, JSON.stringify(v)); } catch { /* private window: nothing kept */ } },
 };
 const bin = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} is missing`); return r.arrayBuffer(); };
-const files = window.LEARN_SLOOP_FILES || { worklet: 'vendor/worklet.js', wasm: () => bin('vendor/fm1_web.wasm'), firmware: () => bin('firmware/sloop-2.8.5.fwsc') };
+const files = window.LEARN_SLOOP_FILES || { worklet: 'vendor/worklet.js', wasm: () => bin('vendor/fm1_web.wasm'), firmware: () => bin('firmware/sloop-2.8.5.fwsc'), clip: (n) => `clips/${n}.mp3` };
+const b64 = (b) => { let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
+const unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 
 let stars = store.get('stars', {}), speak = store.get('speak', false);
 let lesson = null, idx = 0, step = null, bag = {}, start = null, done = false, advance = 0, memo = {};
-let session = null, real = null, powering = null, backedUp = false, lastStepRead = 0, reading = false, pattern = null;
+let session = null, real = null, powering = null, backedUp = false, lastStepRead = 0, reading = false, pattern = null, changedAt = 0;
 
 /* ---------------------------------------------------------------- the virtual FM-1 */
 const panel = new Panel($('device'), {
@@ -26,6 +28,7 @@ const vm = new VirtualFm1(files, {
   onMidi: (b) => { if (!real) session?.receive(b); },
   onFrame: (m) => { if (real) return; if (m.lcd) panel.screen(m.lcd); panel.leds(m.leds); },
   onError: (e) => { console.error(e); vm.ready = false; toast(`The virtual FM-1 had a problem: ${e.message}. Press “Turn on” to restart it.`); powerUi(); },
+  onSave: (sectors) => { store.set('song', { firmware: '2.8.5', sectors: b64(sectors) }); changedAt = 0; saveUi(true); },
 });
 panel.slot.append($('power'));
 function powerUi(text) {
@@ -38,12 +41,24 @@ async function power(quiet) {
   powering = (async () => {
     powerUi('Starting…');
     try {
-      await vm.start({ volume: store.get('volume', 0.6) });
+      const kept = store.get('song', null), saved = kept?.firmware === '2.8.5' ? unb64(kept.sectors) : null, volume = store.get('volume', 0.6);
+      try { await vm.start({ volume, saved }); }
+      catch (e) { if (!saved) throw e; console.error(e); store.set('song', null); await vm.start({ volume }); toast('Your saved song could not be read, so the virtual FM-1 starts empty.'); }
+      changedAt = 0; saveUi(!!saved);
       session?.close(); session = new Session((b) => vm.send(b), onEvent); await session.open();
       powering = null; powerUi(); if (quiet !== true) restartStep();
     } catch (e) { console.error(e); vm.ready = false; powering = null; powerUi(); toast(`The virtual FM-1 did not start: ${e.message}`); }
   })();
   return powering;
+}
+
+function saveUi(kept) {                            // SLOOP saves by itself, but only while it is stopped
+  $('saved').textContent = changedAt ? (session?.live?.playing ? 'Not saved yet: press PLAY to stop, and SLOOP saves your song.' : 'SLOOP is about to save your song…') : kept ? 'Your song is saved in this browser.' : '';
+  $('forget').hidden = !store.get('song', null);
+}
+async function forget() {
+  if (!confirm('Erase the song on the virtual FM-1 and start with an empty one? Your stars stay.')) return;
+  store.set('song', null); session?.close(); session = null; vm.ready = false; panel.releaseAll(); await power(true); toast('The virtual FM-1 is empty again.'); restartStep();
 }
 
 /* ---------------------------------------------------------------- the real FM-1 */
@@ -141,7 +156,8 @@ function drawReal() {
 function onEvent(ev) {
   if (ev.type === 'lost') { if (real) lost(); else { session = null; vm.ready = false; powerUi(); } return; }
   if (real) drawReal();
-  if (ev.type === 'live' || ev.type === 'steps') drawGrid();
+  if (ev.type === 'live' || ev.type === 'steps') { drawGrid(); drawBars(); }
+  if (!real) { if (ev.type === 'param' || ev.type === 'sound' || ev.pushed) changedAt ||= Date.now(); if (ev.type === 'live' && changedAt) saveUi(); }
   check(ev);
 }
 function ctx(ev) { return { ev, s: session, bag, start, memo }; }
@@ -150,7 +166,7 @@ function check(ev) {
   start ||= session.live;
   const now = performance.now();                  // steps that look at the pattern: read it again now and then too
   if (step.poll && !reading && now - lastStepRead > 1000) {
-    reading = true; session.readSteps(step.lane === undefined ? undefined : [3]).catch(() => {}).finally(() => { reading = false; lastStepRead = performance.now(); });
+    reading = true; session.readSteps(Array.isArray(step.poll) ? step.poll : step.lane === undefined ? undefined : [3]).catch(() => {}).finally(() => { reading = false; lastStepRead = performance.now(); });
   }
   if (!step.goal || step.manual) return;
   let r = step.goal(ctx(ev));
@@ -181,21 +197,22 @@ async function open(l, at = 0) {
 }
 function moment() {                                // busy: nothing of an old step stays on the page
   $('coach').classList.remove('done'); $('say').textContent = 'One moment…'; $('cheer').textContent = ''; $('pips').replaceChildren(); $('dots').replaceChildren();
-  $('grid').hidden = $('more').hidden = $('manual').hidden = true; $('prev').disabled = $('next').disabled = true;
+  $('grid').hidden = $('bars').hidden = $('game').hidden = $('more').hidden = $('manual').hidden = true; $('prev').disabled = $('next').disabled = true;
 }
 function show(back) {
   clearTimeout(advance); done = false; bag = {}; start = session?.live || null; step = { ...lesson.steps[idx] };
   if (!back && session?.live && step.skip?.(ctx(null)) && idx < lesson.steps.length - 1) { idx++; return show(); }
-  step.manual = !!step.manualIf && !!start && step.manualIf(ctx(null));
+  for (const k of ['say', 'hi', 'want']) if (typeof step[k] === 'function') step[k] = session?.live ? step[k](ctx(null)) : k === 'say' ? 'Turn on the FM-1 to go on.' : [];
+  stopClip(); step.manual = !!step.manualIf && !!start && step.manualIf(ctx(null));
   panel.releaseLatches();
   $('coach').classList.remove('done'); $('cheer').textContent = ''; $('pips').replaceChildren();
   $('say').textContent = step.say; $('more').open = false; $('more').hidden = !step.more; $('moretext').textContent = step.more || '';
   $('manual').hidden = !step.manual;
   $('dots').replaceChildren(...lesson.steps.map((_, i) => { const d = document.createElement('i'); d.className = i < idx ? 'past' : i === idx ? 'now' : ''; return d; }));
   $('dots').setAttribute('aria-label', `Step ${idx + 1} of ${lesson.steps.length}`);
-  $('prev').disabled = idx === 0; $('next').disabled = false; $('next').textContent = !step.goal || step.manual ? (idx === lesson.steps.length - 1 ? 'Finish' : 'Next') : 'Skip';
-  $('next').classList.toggle('quiet', !!step.goal && !step.manual);
-  panel.hint(step.hi); drawGrid(); if (speak) talk();
+  $('prev').disabled = idx === 0; $('next').disabled = false; $('next').textContent = step.game || (step.goal && !step.manual) ? 'Skip' : idx === lesson.steps.length - 1 ? 'Finish' : 'Next';
+  $('next').classList.toggle('quiet', !!step.game || (!!step.goal && !step.manual));
+  panel.hint(step.hi); drawGrid(); drawBars(); drawGame(); if (speak) talk();
 }
 function restartStep() { if (lesson && !$('stage').hidden) { if (real && lesson.writes && !backedUp) return gate(lesson, idx); open(lesson, idx); } }
 async function next() {
@@ -207,20 +224,20 @@ async function next() {
   }
   stars[lesson.id] = true; store.set('stars', stars); panel.hint(); panel.releaseLatches(); step = null;
   const n = LESSONS[LESSONS.indexOf(lesson) + 1];
-  $('partyText').textContent = n ? `Next up: ${n.title}.` : 'You have finished all five lessons. Your FM-1 is waiting for your own ideas.';
+  $('partyText').textContent = n ? `Next up: lesson ${n.no}, ${n.title}.` : 'That was the last lesson for now. More are on the way, and your FM-1 is waiting for your own ideas.';
   $('partyNext').hidden = !n; $('partyNext').onclick = () => { $('party').close(); open(n); };
   $('party').showModal();
 }
 function home() {
-  clearTimeout(advance); lesson = null; step = null; panel.hint(); panel.releaseLatches(); speechSynthesis?.cancel();
+  clearTimeout(advance); stopClip(); lesson = null; step = null; panel.hint(); panel.releaseLatches(); speechSynthesis?.cancel();
   delete document.body.dataset.track; $('stage').hidden = true; $('home').hidden = false; cards();
 }
 function freePlay() {
-  clearTimeout(advance); lesson = null; step = null; panel.hint(); $('home').hidden = true; $('stage').hidden = false; $('coach').hidden = true; $('stage').classList.add('free');
+  clearTimeout(advance); stopClip(); lesson = null; step = null; panel.hint(); $('home').hidden = true; $('stage').hidden = false; $('coach').hidden = true; $('stage').classList.add('free');
   delete document.body.dataset.track; drawGrid(); if (!real) power();
 }
 function gate(l, at) {
-  const d = $('gate'); $('gateText').textContent = l.sections ? 'This lesson changes the loop you are working on, and it replaces saved sections A and B.' : 'This lesson changes the loop you are working on.';
+  const d = $('gate'); $('gateText').textContent = l.sections ? 'This lesson changes the loop you are working on, and it replaces saved sections A and B.' : l.warn || 'This lesson changes the loop you are working on.';
   $('gateGo').onclick = () => { backedUp = true; d.close(); open(l, at); };
   $('gateBack').onclick = async () => { if (await doBackup()) { d.close(); toast('Your backup is saved. Off we go!'); open(l, at); } };
   document.querySelectorAll('.bkmsg').forEach((m) => { m.textContent = ''; }); if (!d.open) d.showModal();
@@ -240,16 +257,57 @@ function drawGrid() {
     c.classList.toggle('play', !!(l?.playing && l.tracks[3].step === i));
   }));
 }
+// the four one-bar steps of a synth track, and the key that belongs in each
+function drawBars() {
+  const g = $('bars'), on = step?.bars !== undefined && !!session?.live; g.hidden = !on; if (!on) return;
+  if (!g.childElementCount) for (let i = 0; i < 4; i++) { const d = document.createElement('div'), k = document.createElement('b'), n = document.createElement('span'); d.append(n, k); g.append(d); }
+  const t = step.bars, l = session.live;
+  [...g.children].forEach((d, i) => {
+    const has = session.synth[t][i]?.length, right = barRight(ctx(null), t, i, step.want[i]);
+    d.children[0].textContent = `Bar ${i + 1}`; d.children[1].textContent = `key ${step.want[i]}` + (session.repeats[t][i] > 1 && has ? ` ×${session.repeats[t][i]}` : '');
+    d.classList.toggle('on', right); d.classList.toggle('off', !!has && !right); d.classList.toggle('sounding', l.playing && l.tracks[t].step === i && l.tracks[t].len === 4);
+  });
+}
+/* a listening game: two clips, and one question */
+const audio = new Audio(); let playing = -1;
+function stopClip() { audio.pause(); playing = -1; vm.volume(+$('volume').value); document.querySelectorAll('#game .play').forEach((b) => b.setAttribute('aria-pressed', false)); }
+async function playClip(i) {
+  if (playing === i) return stopClip();
+  stopClip(); speechSynthesis?.cancel(); playing = i; vm.volume(0);          // (the loop is silent meanwhile)
+  document.querySelectorAll('#game .play')[i].setAttribute('aria-pressed', true); $('game').dataset.heard = ($('game').dataset.heard || '') + i;
+  audio.src = files.clip(step.game.clips[i]); audio.volume = Math.min(1, +$('volume').value + 0.2);
+  try { await audio.play(); } catch (e) { if (playing === i) { stopClip(); toast(`This sound could not be played: ${e.message}`); } }
+}
+audio.onended = stopClip;
+function drawGame() {
+  const g = $('game'); g.hidden = !step?.game; g.dataset.heard = ''; $('verdict').textContent = '';
+  document.querySelectorAll('.choose').forEach((b) => { b.setAttribute('aria-pressed', false); });
+}
+function choose(i) {
+  const g = step?.game; if (!g) return;
+  if (!/0/.test($('game').dataset.heard) || !/1/.test($('game').dataset.heard)) { $('verdict').textContent = 'Listen to both first.'; return; }
+  document.querySelectorAll('.choose').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+  if (g.pick) memo[g.pick] = i;
+  $('verdict').textContent = g.right === undefined || i === g.right ? g.yes : g.no;
+  $('next').textContent = 'Next'; $('next').classList.remove('quiet');
+}
+const PARTS = [['Your first loop', 1, 5], ['Make it feel good', 6, 9], ['Chords and tunes', 10, 16]];
 function cards() {
   const next = LESSONS.find((l) => !stars[l.id]) || LESSONS[0];
-  $('cards').replaceChildren(...LESSONS.map((l, i) => {
-    const b = document.createElement('button'); b.className = `card ${l.color}`; b.type = 'button';
+  $('cards').replaceChildren(...PARTS.flatMap(([name, from, to]) => {
+    const h = document.createElement('h2'), of = LESSONS.filter((l) => l.no >= from && l.no <= to), last = of.at(-1)?.no; h.textContent = name;
+    const row = document.createElement('div'); row.className = 'row5'; row.append(...of.map(card));
+    if (last !== to) { const p = document.createElement('p'); p.className = 'soon'; p.textContent = `Lessons ${last ? last + 1 : from} to ${to} are on the way.` + (last ? '' : ' You can go straight on to lesson 10.'); if (last) row.append(p); else return [h, p]; }
+    return [h, row];
+  }));
+  function card(l) {
+    const i = l.no - 1, b = document.createElement('button'); b.className = `card ${l.color}`; b.type = 'button';
     b.innerHTML = '<span class="n"></span><span class="t"></span><span class="s"></span><span class="star" aria-hidden="true">★</span>';
     b.querySelector('.n').textContent = i + 1; b.querySelector('.t').textContent = l.title; b.querySelector('.s').textContent = l.sub;
     if (stars[l.id]) { b.classList.add('got'); b.setAttribute('aria-label', `Lesson ${i + 1}: ${l.title}, finished`); }
     b.onclick = () => open(l); return b;
-  }));
-  const n = Object.keys(stars).length; $('go').textContent = n && n < 5 ? `Carry on: ${next.title}` : n ? 'Play it again' : 'Start lesson 1'; $('go').onclick = () => open(next);
+  }
+  const n = LESSONS.filter((l) => stars[l.id]).length; $('go').textContent = n && n < LESSONS.length ? `Carry on: ${next.title}` : n ? 'Play it again' : 'Start lesson 1'; $('go').onclick = () => open(next);
 }
 function talk() { if (!('speechSynthesis' in window) || !step) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(step.say.replace(/OCT([+−])/g, (_, s) => (s === '+' ? 'octave plus' : 'octave minus'))); u.lang = 'en'; u.rate = 0.95; speechSynthesis.speak(u); }
 let toastT; function toast(t) { $('toast').textContent = t; $('toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), 5000); }
@@ -264,4 +322,5 @@ $('connect').onclick = () => { connUi(); $('conn').showModal(); }; $('connGo').o
 $('partyHome').onclick = () => { $('party').close(); home(); }; $('party').addEventListener('cancel', () => home());
 document.querySelectorAll('dialog .x').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) panel.releaseAll(); });
-cards(); connUi(); powerUi();
+document.querySelectorAll('#game .play').forEach((b, i) => { b.onclick = () => playClip(i); }); document.querySelectorAll('.choose').forEach((b, i) => { b.onclick = () => choose(i); }); $('forget').onclick = forget;
+cards(); connUi(); powerUi(); saveUi(!!store.get('song', null));

@@ -33,7 +33,8 @@ export class Sim {
     while (this.ms < end) {
       if (this.x.fm1_halted()) throw new Error('CPU halted');
       this.x.fm1_render(128, 2e6);
-      for (const v of new Float32Array(this.x.memory.buffer, this.x.fm1_out_l(), 128)) this.peak = Math.max(this.peak, Math.abs(v));
+      const l = new Float32Array(this.x.memory.buffer, this.x.fm1_out_l(), 128); for (const v of l) this.peak = Math.max(this.peak, Math.abs(v));
+      this.tape?.push(l.slice(), new Float32Array(this.x.memory.buffer, this.x.fm1_out_r(), 128).slice());
       this.poll();
     }
   }

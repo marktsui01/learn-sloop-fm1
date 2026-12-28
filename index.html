@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Learn SLOOP: free lessons for the FM-1 groovebox</title>
-<meta name="description" content="Five hands-on lessons for SLOOP 2.8.5 on the M-VAVE FM-1. Play a virtual FM-1 in your browser, or connect your own over USB.">
+<meta name="description" content="Learn to make music from zero, with SLOOP 2.8.5 on the M-VAVE FM-1. Play a virtual FM-1 in your browser, or connect your own over USB.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2310151c'/%3E%3Cpath d='M15 5v17H5z' fill='%232f80ff'/%3E%3Cpath d='M17 9v13h9z' fill='%23ff6b1a'/%3E%3Cpath d='M4 24h24l-4 4H8z' fill='%23f5bd16'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -26,7 +26,7 @@
   <section id="home">
     <div class="hero">
       <h1>Make your first song on the FM-1</h1>
-      <p>Five short lessons for SLOOP 2.8.5. Play the virtual FM-1 on this page, or plug in your own.</p>
+      <p>Short lessons for SLOOP 2.8.5. You don’t need to know anything about music. Play the virtual FM-1 on this page, or plug in your own.</p>
       <button id="go" class="big" type="button">Start lesson 1</button>
     </div>
     <div id="cards"></div>
@@ -38,6 +38,7 @@
       <p id="mapnote" hidden>Your real FM-1 is connected. Play that one: the picture shows you where things are, and the screen shows what it is doing.</p>
       <div class="under">
         <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01"></label>
+        <p id="savebox"><span id="saved" role="status"></span> <button id="forget" type="button" hidden>Start with an empty FM-1</button></p>
         <details><summary>How to use the virtual FM-1</summary>
           <p>Click keys and buttons. Turn a knob with − and +, by dragging it, or with the mouse wheel. To hold a button down, click the lock under it or Shift-click it; click again to let go.</p>
           <p>On your keyboard: <kbd>A</kbd> to <kbd>L</kbd> and the row above play notes, <kbd>Space</kbd> is PLAY, <kbd>R</kbd> is REC, <kbd>Z</kbd> and <kbd>X</kbd> are OCT− and OCT+, and <kbd>1</kbd> to <kbd>0</kbd> are FX, SEL, ENV, LFO, EDIT, GLO, HOME, SAVE, ARP and SEQ.</p>
@@ -50,6 +51,12 @@
       <p id="say" aria-live="polite"></p>
       <button id="talk" type="button">Read this aloud</button>
       <div id="grid" hidden aria-hidden="true"></div>
+      <div id="bars" hidden aria-hidden="true"></div>
+      <div id="game" hidden>
+        <div class="pair"><button class="play" type="button" aria-pressed="false">Play the first</button><button class="play" type="button" aria-pressed="false">Play the second</button></div>
+        <div class="pair" role="group" aria-label="Your answer"><button class="choose" type="button" aria-pressed="false">The first</button><button class="choose" type="button" aria-pressed="false">The second</button></div>
+        <p id="verdict" aria-live="polite"></p>
+      </div>
       <div id="pips" role="img"></div>
       <p id="manual" hidden>This was already set before you started, so the page can’t tell when you do it. Press Next when you are ready.</p>
       <p id="cheer" aria-live="polite"></p>
@@ -61,7 +68,7 @@
 </main>
 
 <footer>
-  <p>Learn SLOOP is an independent project, not affiliated with M-VAVE or SLOOP’s author. Free software under the GPL-3.0: <a href="https://github.com/marktsui01/learn-sloop-fm1">source code</a>. <a href="https://github.com/isod89/sloop-fm1">SLOOP</a> by isod89 is based on <a href="https://github.com/hugelton/Felucca">Felucca</a> by Leo Kuroshita. The virtual FM-1 runs on <a href="https://github.com/joakimeriksson/fm1-emu">fm1-emu</a> by Joakim Eriksson. Your progress stays in this browser.</p>
+  <p>Learn SLOOP is an independent project, not affiliated with M-VAVE or SLOOP’s author. Free software under the GPL-3.0: <a href="https://github.com/marktsui01/learn-sloop-fm1">source code</a>. <a href="https://github.com/isod89/sloop-fm1">SLOOP</a> by isod89 is based on <a href="https://github.com/hugelton/Felucca">Felucca</a> by Leo Kuroshita. The virtual FM-1 runs on <a href="https://github.com/joakimeriksson/fm1-emu">fm1-emu</a> by Joakim Eriksson. Your progress and your song stay in this browser.</p>
 </footer>
 
 <button id="power" type="button">Turn on the FM-1</button>
@@ -74,7 +81,7 @@
   </div>
   <p id="connStatus" class="status" role="status"></p>
   <div id="connOn" hidden>
-    <p>Lessons 3 to 5 change your loop, so it is a good idea to save a backup first. You can put it back with SLOOP’s own editor: Projects, then Restore from a file.</p>
+    <p>From lesson 3 on, the lessons change your loop, so it is a good idea to save a backup first. You can put it back with SLOOP’s own editor: Projects, then Restore from a file.</p>
     <progress class="bar" max="1" value="0" hidden></progress><p class="bkmsg" role="status"></p>
     <div class="move"><button id="connBye" type="button">Disconnect</button><button id="connBackup" class="backup" type="button">Save a backup</button><button class="x main" type="button">Start playing</button></div>
   </div>
