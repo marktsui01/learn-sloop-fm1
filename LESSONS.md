@@ -3,7 +3,7 @@
 **Learn to make music from zero, with SLOOP on the FM-1.** You do not need to read music, play the piano or know any music
 words. By the end you can make a simple song that you like, and say why it works.
 
-**Built so far: lessons 1 to 13.** Lessons 6 to 13 have listening games, and the virtual FM-1 keeps its song between visits. Everything else is an outline. It is written for SLOOP 2.8.5, and section numbers (§) point to
+**Built so far: lessons 1 to 16.** Lessons 6 to 16 have listening games, and the virtual FM-1 keeps its song between visits. Everything else is an outline. It is written for SLOOP 2.8.5, and section numbers (§) point to
 its [guide](https://github.com/isod89/sloop-fm1/blob/v2.8.5/GUIDE.md).
 
 # 1. How it teaches
@@ -45,7 +45,7 @@ asks *you*: "Listen to the whole loop once. What would you change?" It does not 
 
 **Challenge 2: make people nod.** You get a stiff beat to build. Make it groove, and leave at least four steps empty.
 
-## Part 3: Chords and tunes (10 to 13 built)
+## Part 3: Chords and tunes (built)
 
 | # | Lesson | Musical idea | On SLOOP | Guide |
 | --- | --- | --- | --- | --- |
@@ -232,6 +232,9 @@ Whether something *sounds good* is never checked: the page asks you instead.
 - Accept every sensible way to do a step. If the page hears something but it is not enough, say what is missing (`tell`).
 - After SEQ is let go, SLOOP already shows the four tracks. Pressing HOME then opens the light show: never ask for it blindly.
 - Swing only moves the even steps, so a beat with hats on 3, 7, 11 and 15 does not change.
+- On the NOTES page, PITCH goes through every note, not only the scale: name the ones that fit. The white keys write notes there.
+- The arpeggiator only plays keys that are held. It leaves recorded chords alone, so a dancing part has to be recorded.
+- With an empty loop, REC starts a free take. A lesson that records at the song's speed needs something in the loop.
 - A fill condition belongs to the whole step, with every drum on it.
 - Never say "simply" or "just", and never use a music word before the learner has heard the thing.
 - If a step can fail, say what they will hear or see when it does.

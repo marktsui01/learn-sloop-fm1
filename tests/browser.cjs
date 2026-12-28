@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Plays the lessons in Chromium with the page's own controls. node tests/browser.cjs [a|b|c|d|e|f|g|real|real2|real3] [a page.html, or the address of a published site]
+// Plays the lessons in Chromium with the page's own controls. node tests/browser.cjs [a|b|c|d|e|f|g|h|i|real|real2|real3|real4] [a page.html, or the address of a published site]
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '..'), part = process.argv[2] || 'a', file = process.argv[3], shots = process.env.SHOTS;
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
@@ -126,6 +126,20 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? '  ok  ' : ' 
       await step('another try'); await step('keep it'); await step('Press PLAY to stop', () => tap('PLAY')); await step('your song again', () => hold('SAVE', 'w3'), { limit: 12000 }); await free('SAVE'); await step('tidy up', async () => { await tap('REC'); await wait(300); await turn('KNOB 4', 1); await tap('REC'); }); await step('machine followed'); await finish(9);
     },
   });
+  Object.assign(L, {
+    14: async () => { await begin(14, 'hum after hearing it once', 'says it again'); if (await has('track 3')) await step('track 3', () => turn('ALGORITHM', 2)); if (await has('Make room')) await step('Make room', () => long('REC', 2600)); if (await has('says 16')) await step('says 16', () => holdTurn('SEQ', 'KNOB 4', -16)); if (await has('MAJ')) await step('MAJ', () => holdTurn('SEL', 'KNOB 2', 1)); await step('says WHITE', () => holdTurn('SEL', 'KNOB 3', 2));
+      await free('SEL'); await step('says PEN', async () => { await tap('SEL'); await turn('KNOB 2', 4); }); await tap('HOME'); await step('Wrong notes are gone', async () => { for (const k of [5, 6, 7, 8, 9, 10, 11, 12]) await tap('w' + k); }); const motif = async () => { for (const k of [7, 8, 9, 8]) await tap('w' + k); };
+      await step('exactly the same', async () => { await motif(); await tap('w12'); await motif(); await motif(); }); await step('along with your song', () => tap('PLAY')); await step('play your tune once', async () => { await tap('REC'); await wait(500); await motif(); await tap('REC'); }); await step('Say it again', () => holdTurn('EDIT', 'KNOB 2', 1)); await free('EDIT');
+      await tap('SEQ'); await step('tap SEQ'); await step('jumps to the end', null);
+      await step('a new pitch', async () => { for (let i = 0; i < 32; i++) { await turn('KNOB 1', -1); await turn('KNOB 2', 1); await wait(1300); if (await p.evaluate(() => document.getElementById('coach').classList.contains('done'))) break; await tap('EDIT'); await wait(100); } }, { limit: 3000 }); await shot('lesson14'); await tap('HOME'); await step('Press HOME once'); await step('A question, and then'); await step('Press PLAY to stop', () => tap('PLAY')); await step('called a melody'); await finish(14); },
+    15: async () => { await begin(15, 'somebody singing', 'It breathes'); if (await has('track 3')) await step('track 3', () => turn('ALGORITHM', 2)); if (await has('listen to your tune')) await step('listen to your tune', () => tap('PLAY')); await tap('SEQ'); await step('Tap SEQ');
+      const find = async (f) => { for (let i = 0; i < 32; i++) { await f(); await wait(1200); if (await p.evaluate(() => document.getElementById('coach').classList.contains('done'))) return; await turn('KNOB 1', 1); } };
+      await step('more time', () => find(() => turn('KNOB 3', 1)), { limit: 3000 }); await shot('lesson15'); await step('softer or stronger', () => find(() => turn('KNOB 4', -1)), { limit: 3000 }); await step('take one note away', () => find(() => tap('EDIT')), { limit: 3000 }); await step('Was it better before'); await holdTurn('EDIT', 'KNOB 1', 2); await step('it starts later'); await step('where should your tune start'); await free('EDIT'); await tap('HOME'); await step('look at the screen'); await step('Hold GLO'); await step('Press PLAY to stop', () => tap('PLAY')); await step('phrasing'); await finish(15); },
+    16: async () => { await begin(16, 'makes you want to move', 'moves by itself'); await step('section A', () => hold('SAVE', 'w5')); await free('SAVE'); if (await has('track 2')) await step('track 2', async () => { await turn('ALGORITHM', -3); await turn('ALGORITHM', 1); }); if (await has('MAJ')) await step('MAJ', () => holdTurn('SEL', 'KNOB 2', 1)); if (await has('TRIAD')) await step('TRIAD', () => holdTurn('SEL', 'KNOB 1', 1)); await free('SEL');
+      await step('like a guitar', async () => { await tap('SEL'); await tap('SEL'); await turn('KNOB 2', 28); }, { limit: 9000 }); await step('hear the strings', async () => { for (const k of [5, 8, 9, 10]) await tap('w' + k); }); await step('let them dance', async () => { await tap('ARP'); await turn('KNOB 1', 1); }); await step('plays by itself', () => long('w5', 2200)); await step('for the speed'); if (await has('Make room')) await step('Make room', () => long('REC', 2600));
+      if (await has('small steps')) await step('small steps', () => holdTurn('SEQ', 'KNOB 2', -5)); await free('SEQ'); await step('4 BARS', async () => { await tap('REC'); await wait(300); await turn('KNOB 2', 2); }); await shot('lesson16rec'); await step('Hold key 5 for four beats', async () => { for (const k of [5, 9, 10, 8]) await long('w' + k, 2450); await tap('REC'); }); await shot('lesson16'); await step('all four bars');
+      await step('section B', () => hold('SAVE', 'w6')); await free('SAVE'); if (await has('press PLAY')) await step('press PLAY', () => tap('PLAY')); await step('the calm one', () => hold('SAVE', 'w1').then(() => free('SAVE')), { limit: 14000 }); await step('And dance', () => hold('SAVE', 'w2').then(() => free('SAVE')), { limit: 14000 }); await step('Press PLAY to stop', () => tap('PLAY')); await step('arpeggio'); await finish(16); },
+  });
   try {
     await shot('home');
     if (part === 'a') { await L[1](); await L[2](); }
@@ -134,6 +148,9 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? '  ok  ' : ' 
     if (part === 'f') { await L[3](); await L[6](); await L[7](); }
     if (part === 'g') { await L[3](); await L[8](); await L[9](); }
     if (part === 'real3') { await p.click('#connect'); await p.click('#connGo'); await p.waitForSelector('#connOn:not([hidden])', { timeout: 8000 }); await p.click('#connOn .x'); await L[1](); await L[6](); await shot('real3'); }
+    if (part === 'h') { await L[14](); await L[15](); }
+    if (part === 'i') { await begin(16, 'makes you want to move', 'moves by itself'); ok(await has('no song here yet'), 'an empty FM-1: says what is needed first'); await p.click('#navLessons'); await L[3](); await L[16](); }
+    if (part === 'real4') { await p.click('#connect'); await p.click('#connGo'); await p.waitForSelector('#connOn:not([hidden])', { timeout: 8000 }); await p.click('#connOn .x'); await L[14](); await L[16](); await shot('real4'); }
     if (part === 'd') { await L[10](); await L[11](); }
     if (part === 'e') {
       await L[12](); await L[13](); await p.waitForFunction(() => document.getElementById('saved').textContent.includes('is saved'), null, { timeout: 40000 }).catch(() => {}); ok((await p.textContent('#saved')).includes('is saved'), 'says that the song is saved');

@@ -17,7 +17,7 @@ const unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 
 let stars = store.get('stars', {}), speak = store.get('speak', false);
 let lesson = null, idx = 0, step = null, bag = {}, start = null, done = false, memo = {}, passed = new Set(), after = [];
-let session = null, real = null, powering = null, backedUp = false, lastStepRead = 0, reading = false, pattern = null, changedAt = 0;
+let session = null, real = null, powering = null, backedUp = false, lastStepRead = 0, reading = false, pattern = null, changedAt = 0, shownAt = 0;
 
 /* ---------------------------------------------------------------- the virtual FM-1 */
 const panel = new Panel($('device'), {
@@ -163,18 +163,19 @@ function onEvent(ev) {
   if (done && ev.type === 'note') after.push(ev);
   check(ev);
 }
+function polled() { return Array.isArray(step.poll) ? step.poll : step.lane === undefined ? [0, 1, 2, 3] : [3]; }          // the tracks a step looks at
 function ctx(ev) { return { ev, s: session, bag, start, memo }; }
 function check(ev) {
   if (!step || done || !session?.live) return;
   start ||= session.live;
   const now = performance.now();                  // steps that look at the pattern: read it again now and then too
   if (step.poll && !reading && now - lastStepRead > 1000) {
-    reading = true; session.readSteps(Array.isArray(step.poll) ? step.poll : step.lane === undefined ? undefined : [3]).catch(() => {}).finally(() => { reading = false; lastStepRead = performance.now(); });
+    reading = true; session.readSteps(polled()).catch(() => {}).finally(() => { reading = false; lastStepRead = performance.now(); });
   }
   if (!step.goal || step.manual) return;
   let r = step.goal(ctx(ev));
   if (Array.isArray(r)) { progress(r); r = r[0] >= r[1]; }
-  if (r) return complete();
+  if (r && (!step.poll || polled().every((t) => session.readAt[t] >= shownAt))) return complete();          // (never on what was read before this step)
   const t = step.tell?.(ctx(ev)); if (t) $('tell').textContent = t;
 }
 function progress([n, of]) {
@@ -213,7 +214,7 @@ function moment() {                                // busy: nothing of an old st
   $('grid').hidden = $('bars').hidden = $('game').hidden = $('more').hidden = $('manual').hidden = true; $('prev').disabled = $('next').disabled = true;
 }
 function show(back) {
-  const early = after; after = []; done = false; bag = {}; start = session?.live || null; step = { ...lesson.steps[idx] };
+  const early = after; after = []; done = false; shownAt = performance.now(); lastStepRead = 0; bag = {}; start = session?.live || null; step = { ...lesson.steps[idx] };
   if (!back && session?.live && step.skip?.(ctx(null)) && idx < lesson.steps.length - 1) { passed.add(idx); idx++; return show(); }
   for (const k of ['say', 'hi', 'want']) if (typeof step[k] === 'function') step[k] = session?.live ? step[k](ctx(null)) : k === 'say' ? 'Turn on the FM-1 to go on.' : [];
   stopClip(); step.manual = !!step.manualIf && !!start && step.manualIf(ctx(null));

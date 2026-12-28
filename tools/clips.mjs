@@ -38,7 +38,19 @@ const entry = (fill) => { const p = new Player(); p.enc(0, 20); p.beat([[1, [1, 
   p.track(1); p.tap(OCTUP); p.tap(k(5), 90, 200); p.hold(SEQ, () => { for (const s of [1, 4, 7, 9, 12, 15]) p.tap(k(s)); }); p.tap(8, 60, 300);
   p.key(7, 1); p.run(450); p.tap(k(1), 80, 100); p.key(7, 0); p.run(300);
   return p.loop(4, 110, (bar) => { p.key(7, 1); p.run(bar - 200); if (fill) p.tap(k(10), 80, 0); else p.run(80); p.run(bar + 120 - 20 - 60); p.key(k(1), 1); p.run(80); p.key(k(1), 0); p.key(7, 0); p.run(2 * bar - 60); }); };
+// a synth track written step by step over the cable: notes = [[step from 1, MIDI note(s), steps long, level], ...]
+const put = (p, t, len, notes) => { const cmd = (...a) => { p.send([0xF0, 0x7D, 0x46, 0x4C, ...a, 0xF7]); p.run(15); }, v = len + 8192;
+  cmd(31, t, 29, v & 127, v >> 7); for (const [at, n, long = 1, level = 0] of notes) { const c = [n].flat(); for (let i = 0; i < long; i++) cmd(30, t, at - 1 + i, i ? 0 : c.length, ...[0, 1, 2, 3].map((j) => (i ? 0 : c[j] || 0)), i ? 1 : 0, 0, 100, level, 0, 0); } };
+const TUNE = [[1, 64], [3, 67], [5, 69, 3], [9, 67, 2], [12, 64, 3]];
+const sing = (len, notes) => { const p = start(); p.enc(0, 20); p.drums(); p.chords([5, 9, 10, 8]); p.bass([5, 9, 10, 8]); p.track(2); p.hold(7, () => { for (let i = 0; i < 25; i++) p.enc(KNOB[2], -1); }); put(p, 2, len, notes); return p.loop(); };
+const ARP = [[60, 64, 67], [67, 71, 74], [69, 72, 76], [65, 69, 72]].flatMap((c, b) => Array.from({ length: 16 }, (_, i) => [b * 16 + i + 1, c[[0, 1, 2, 1][i % 4]]]));
 const CLIPS = {
+  'tune-lost': () => sing(64, [[1, 76], [4, 62], [6, 69, 2], [9, 60], [12, 74, 2], [17, 67], [18, 79], [23, 64, 3], [28, 72], [33, 62, 2], [36, 76], [39, 67], [43, 60], [46, 81, 2], [51, 69], [53, 62], [58, 74, 3], [63, 64]]),
+  'tune-hum': () => sing(64, [0, 16, 32, 48].flatMap((o, b) => [...TUNE.slice(0, 4), b % 2 ? [12, 60, 4] : [12, 62, 3]].map(([s, n, l]) => [s + o, n, l]))),
+  'tune-flat': () => sing(32, [64, 67, 69, 67, 64, 62, 64, 67, 69, 72, 69, 67, 64, 62, 62, 60].map((n, i) => [2 * i + 1, n, 1])),
+  'tune-breathe': () => sing(64, [[1, 64, 1, 2], [3, 67, 2], [5, 69, 5, 3], [11, 67, 1, 2], [13, 64, 1, 1], [14, 62, 3, 2], [21, 64, 1, 2], [23, 67, 2], [25, 69, 2], [27, 72, 6, 3], [37, 69, 1, 2], [39, 67, 3], [43, 64, 2, 2], [47, 62, 1, 1], [49, 62, 3], [53, 60, 9, 0]]),
+  'chords-long': () => band([5, 9, 10, 8], [5, 9, 10, 8]),
+  'chords-dance': () => { const p = start(); p.enc(0, 20); p.drums(); p.bass([5, 9, 10, 8]); put(p, 1, 64, ARP); return p.loop(); },
   stiff: () => drums(BASIC).loop(2, 90),
   groove: () => drums(BASIC, (p) => { p.beat([[3, [8, 10]]]); p.ghost(3, 8); p.ghost(3, 10); p.late(3, 13, 10); swing(p, 55); }).loop(2, 90),
   full: () => drums([[1, [1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15]], [3, [5, 8, 13, 16]], [5, Array.from({ length: 16 }, (_, i) => i + 1)], [6, [2, 6, 10, 14]], [14, [1, 2, 4, 6, 7, 9, 10, 12, 14, 15]]]).loop(2, 90),

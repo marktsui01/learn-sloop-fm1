@@ -7,14 +7,15 @@ export const LANES = ['Kick', 'Kick 2', 'Snare', 'Clap', 'Hat', 'Open hat', 'Ped
 export const LANE_NOTE = [36, 35, 38, 39, 42, 46, 44, 37, 40, 43, 48, 49, 51, 70, 63, 56];
 
 // what a synth track is set to, by SLOOP's parameter numbers (firmware core.h)
-const PAR = { root: 25, scale: 26, keys: 27, div: 30, voice: 37, chord: 49 };
+const PAR = { root: 25, scale: 26, keys: 27, div: 30, voice: 37, chord: 49, strum: 51, arp: 17, rate: 18 };
 
 export class Session {
   constructor(send, onEvent, { pollMs = 120 } = {}) {
     this.link = new Link(send, { onPush: (c, a) => this.push(c, a) });
     this.emit = onEvent; this.pollMs = pollMs; this.live = null; this.info = null;
     this.tracks = []; this.names = []; this.kits = []; this.drums = new Array(64).fill(0); this.hits = []; this.nudge = new Array(64).fill(0); this.cond = new Array(64).fill(0); this.swing = 0; this.synth = [0, 1, 2].map(() => new Array(64).fill(null)); this.repeats = [0, 1, 2].map(() => new Array(64).fill(1));
-    this.set = [{}, {}, {}]; this.held = new Set();
+    // steps: all of each step; readAt: when the last complete reading of each track began
+    this.set = [{}, {}, {}]; this.steps = [[], [], []]; this.readAt = [0, 0, 0, 0]; this.held = new Set();
     this.misses = 0; this.paused = false; this.stepsRead = false;
   }
   // rejects when nothing that speaks SLOOP's protocol answers
@@ -45,6 +46,8 @@ export class Session {
     if (!l) return;
     const was = this.live; this.live = l;
     if (was && was.sel !== l.sel) await this.readTracks();
+    // a loop that grew or shrank: read it again, at its new length
+    if (was) l.tracks.forEach((t, i) => { if (t.len !== was.tracks[i].len) this.refreshSteps(i); });
     this.emit({ type: 'live', live: l, was });
   }
   async readTracks() {
@@ -72,32 +75,44 @@ export class Session {
   }
   refreshSettings() {                       // (one turn of a knob can change all three tracks)
     clearTimeout(this.setTimer);
-    this.setTimer = setTimeout(() => this.readSettings().then(() => this.emit({ type: 'settings' })).catch(() => {}), 60);
+    this.setTimer = setTimeout(async () => {
+      if (this.setting) return this.refreshSettings();
+      this.setting = true;
+      try { await this.readSettings(); this.emit({ type: 'settings' }); } catch { /* closed, or asked again at the next change */ } finally { this.setting = false; }
+    }, 60);
   }
   // which steps play: all four tracks, up to each one's length
   async readSteps(which = [0, 1, 2, 3], pushed = false) {
     for (const t of which) {
+      const began = performance.now();
       const len = this.live?.tracks[t].len || 16;
       for (let i = 0; i < len; i++) {
         if (t === 3) { this.hits[i] = parse.drumStep(await this.link.request(CMD.DRUM_STEP, [i], { match: (a) => a[0] === i })); this.drums[i] = this.hits[i].lanes; }
         else {
           const s = parse.trackStep(await this.link.request(CMD.TRACK_STEP, [t, i], { match: (a) => a[0] === t && a[1] === i }));
-          this.synth[t][i] = s.notes; this.repeats[t][i] = s.repeat;
+          this.steps[t][i] = s; this.synth[t][i] = s.notes; this.repeats[t][i] = s.repeat;
         }
       }
       if (t === 3) {                        // each step's nudge (-32 to 31), and when it plays: 0 always, 1 only in a fill, 2 not in a fill
         this.nudge = (await this.link.request(CMD.MICRO_GET, [3])).slice(1).map((n) => n - 64);
         const f = unpack7((await this.link.request(CMD.FILL_GET, [3])).slice(1)); this.cond = this.nudge.map((_, i) => f[i >> 2] >> 2 * (i & 3) & 3);
       }
-      (t === 3 ? this.drums : this.synth[t]).fill(t === 3 ? 0 : null, len);
+      (t === 3 ? this.drums : this.synth[t]).fill(t === 3 ? 0 : null, len); if (t < 3) this.steps[t].length = len;
+      this.readAt[t] = began;
     }
     if (which.length === 4) this.stepsRead = true;
     this.emit({ type: 'steps', pushed });
   }
   isEmpty() { return this.drums.every((l) => !l) && this.synth.every((t) => t.every((s) => !s?.length)); }
-  refreshSteps() {                          // (many pushes in a row: one read)
-    clearTimeout(this.stepTimer);
-    this.stepTimer = setTimeout(() => this.live && this.readSteps([this.live.sel], true).catch(() => {}), 60);
+  refreshSteps(t = this.live?.sel) {        // (many pushes in a row: one read, and one more after it if they go on)
+    if (t === undefined) return;
+    clearTimeout(this.stepTimer); (this.dirty ||= new Set()).add(t);
+    this.stepTimer = setTimeout(async () => {
+      if (this.refreshing || !this.dirty.size) return;
+      const which = [...this.dirty]; this.dirty.clear(); this.refreshing = true;
+      try { await this.readSteps(which, true); } catch { /* closed, or asked again at the next change */ } finally { this.refreshing = false; }
+      if (this.dirty.size && !this.closed) this.refreshSteps([...this.dirty][0]);
+    }, 60);
   }
   push(cmd, a) {
     if (cmd === CMD.STEP_CHANGED) this.refreshSteps();

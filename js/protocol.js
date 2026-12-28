@@ -41,8 +41,8 @@ export const parse = {
   track(a) {
     return { sel: a[0], tracks: Array.from({ length: a[1] }, (_, t) => ({ engine: a[2 + 6 * t], preset: a[3 + 6 * t] })) };
   },
-  // -> the notes (synth tracks) of a step
-  trackStep: (a) => ({ track: a[0], index: a[1], notes: Array.from(a.slice(3, 3 + a[2])), time: a[7], repeat: (a[12] || 0) + 1 }),
+  // -> the notes (synth tracks) of a step; time: 0 a note, 1 a tie (the note before goes on), 2 a rest; level: 0 normal, 1 ghost, 2 soft, 3 hard
+  trackStep: (a) => ({ track: a[0], index: a[1], notes: Array.from(a.slice(3, 3 + a[2])), time: a[7], accent: !!(a[8] & 1), level: a[10] || 0, repeat: (a[12] || 0) + 1 }),
   // level of each drum sound of the step: 0 normal, 1 ghost, 2 soft, 3 hard; repeat: x1 to x4
   drumStep(a) {
     const bit = (i, b) => a[i + Math.floor(b / 7)] >> b % 7 & 1, two = (i, l) => bit(i, 2 * l) | bit(i, 2 * l + 1) << 1;
