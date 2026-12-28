@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Plays the lessons in Chromium with the page's own controls. node tests/browser.cjs [a|b|c|real] [page.html to test over file://]
+// Plays the lessons in Chromium with the page's own controls. node tests/browser.cjs [a|b|c|real] [a page.html, or the address of a published site]
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '..'), part = process.argv[2] || 'a', file = process.argv[3], shots = process.env.SHOTS;
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
@@ -8,7 +8,7 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? '  ok  ' : ' 
 
 (async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  const b = await chromium.launch(), cx = await b.newContext({ viewport: { width: 1360, height: 860 }, acceptDownloads: true }), p = await cx.newPage();
+  const b = await chromium.launch(/^https:/.test(file) && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}), cx = await b.newContext({ viewport: { width: 1360, height: 860 }, acceptDownloads: true }), p = await cx.newPage();
   p.on('pageerror', (e) => { bad++; console.log('  PAGE ERROR', e.message); }); p.on('console', (m) => m.type() === 'error' && console.log('  console:', m.text()));
   let sim = null;
   if (part === 'real') {                       // a "real" FM-1: the firmware in Node, behind a stand-in for Web MIDI
@@ -21,7 +21,7 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? '  ok  ' : ' 
     });
     const t = Date.now(), m = sim.ms; sim.clock = setInterval(() => { const due = m + Date.now() - t - sim.ms; if (due > 0) sim.run(Math.min(due, 60)); }, 10);
   }
-  await p.goto(file ? 'file://' + path.resolve(file) : `http://127.0.0.1:${srv.address().port}/`);
+  await p.goto(/^https?:/.test(file) ? file : file ? 'file://' + path.resolve(file) : `http://127.0.0.1:${srv.address().port}/`);
   const wait = (ms) => p.waitForTimeout(ms), say = () => p.textContent('#say');
   const el = (n) => /^w\d+$/.test(n) ? p.locator('.key.white').nth(+n.slice(1) - 1) : p.locator('.btn', { hasText: new RegExp(`^${n.replace('+', '\\+')}$`) });
   // the learner's hands: on the page, or on the "real" FM-1
@@ -34,7 +34,7 @@ let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? '  ok  ' : ' 
   const step = async (text, act, { limit = 7000 } = {}) => {
     await p.waitForFunction((t) => document.getElementById('say').textContent.includes(t), text, { timeout: 12000 }).catch(() => {});
     const s = await say(); if (!s.includes(text)) { ok(false, `expected "${text}", the page says "${s}"`); throw new Error('lost the thread'); }
-    if (!act) { await p.click('#next'); await wait(120); return ok(true, text); }
+    if (!act) { await p.click('#next'); await p.waitForFunction((t) => document.getElementById('say').textContent !== t || document.getElementById('party').open, s, { timeout: 15000 }); return ok(true, text); }     // (Next waits for the loop to be read)
     await wait(350); const early = await p.evaluate(() => document.getElementById('coach').classList.contains('done')); ok(!early, `waits: ${text}`);
     await act();
     try { await p.waitForFunction((t) => document.getElementById('coach').classList.contains('done') || document.getElementById('say').textContent !== t, s, { timeout: limit }); await p.waitForFunction((t) => document.getElementById('say').textContent !== t || document.getElementById('party').open, s, { timeout: 4000 }); ok(true, `done:  ${text}`); }
