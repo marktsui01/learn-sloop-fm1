@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn SLOOP: free lessons for the FM-1 groovebox</title>
+<meta name="description" content="Five hands-on lessons for SLOOP 2.8.5 on the M-VAVE FM-1. Play a virtual FM-1 in your browser, or connect your own over USB.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2310151c'/%3E%3Cpath d='M15 5v17H5z' fill='%232f80ff'/%3E%3Cpath d='M17 9v13h9z' fill='%23ff6b1a'/%3E%3Cpath d='M4 24h24l-4 4H8z' fill='%23f5bd16'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <button id="logo" type="button" aria-label="Learn SLOOP: all lessons">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M15 3v19H4z" fill="#2f80ff"/><path d="M17 8v14h10z" fill="#ff6b1a"/><path d="M3 24h26l-4 5H7z" fill="#f5bd16"/></svg>
+    <b>Learn SLOOP</b>
+  </button>
+  <nav>
+    <button id="navLessons" type="button">Lessons</button>
+    <button id="navFree" type="button">Free play</button>
+    <button id="speak" type="button" aria-pressed="false" title="Read every step aloud">Read to me</button>
+    <button id="connect" type="button"><i></i><span>Connect my FM-1</span></button>
+  </nav>
+</header>
+
+<main>
+  <section id="home">
+    <div class="hero">
+      <h1>Make your first song on the FM-1</h1>
+      <p>Five short lessons for SLOOP 2.8.5. Play the virtual FM-1 on this page, or plug in your own.</p>
+      <button id="go" class="big" type="button">Start lesson 1</button>
+    </div>
+    <div id="cards"></div>
+  </section>
+
+  <section id="stage" hidden>
+    <div class="devwrap">
+      <div id="device"></div>
+      <p id="mapnote" hidden>Your real FM-1 is connected. Play that one: the picture shows you where things are, and the screen shows what it is doing.</p>
+      <div class="under">
+        <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01"></label>
+        <details><summary>How to use the virtual FM-1</summary>
+          <p>Click keys and buttons. Turn a knob with − and +, by dragging it, or with the mouse wheel. To hold a button down, click the lock under it or Shift-click it; click again to let go.</p>
+          <p>On your keyboard: <kbd>A</kbd> to <kbd>L</kbd> and the row above play notes, <kbd>Space</kbd> is PLAY, <kbd>R</kbd> is REC, <kbd>Z</kbd> and <kbd>X</kbd> are OCT− and OCT+, and <kbd>1</kbd> to <kbd>0</kbd> are FX, SEL, ENV, LFO, EDIT, GLO, HOME, SAVE, ARP and SEQ.</p>
+        </details>
+      </div>
+    </div>
+    <aside id="coach">
+      <h2 id="ltitle"></h2>
+      <div id="dots" role="img"></div>
+      <p id="say" aria-live="polite"></p>
+      <button id="talk" type="button">Read this aloud</button>
+      <div id="grid" hidden aria-hidden="true"></div>
+      <div id="pips" role="img"></div>
+      <p id="manual" hidden>This was already set before you started, so the page can’t tell when you do it. Press Next when you are ready.</p>
+      <p id="cheer" aria-live="polite"></p>
+      <div class="move"><button id="prev" type="button">Back</button><button id="next" type="button">Next</button></div>
+      <p class="lost">Lost on another screen? Press HOME to get back to the four tracks.</p>
+      <details id="more"><summary>Tell me more</summary><p id="moretext"></p></details>
+    </aside>
+  </section>
+</main>
+
+<footer>
+  <p>Learn SLOOP is an independent project, not affiliated with M-VAVE or SLOOP’s author. Free software under the GPL-3.0: <a href="https://github.com/marktsui01/learn-sloop-fm1">source code</a>. <a href="https://github.com/isod89/sloop-fm1">SLOOP</a> by isod89 is based on <a href="https://github.com/hugelton/Felucca">Felucca</a> by Leo Kuroshita. The virtual FM-1 runs on <a href="https://github.com/joakimeriksson/fm1-emu">fm1-emu</a> by Joakim Eriksson. Your progress stays in this browser.</p>
+</footer>
+
+<button id="power" type="button">Turn on the FM-1</button>
+
+<dialog id="conn">
+  <h2>Connect your FM-1</h2>
+  <div id="connOff">
+    <ol><li>Use Chrome or Edge on a computer.</li><li>Close the SLOOP editor and other music apps.</li><li>Switch on the FM-1 and plug it in with a USB data cable.</li><li>Press Connect and allow MIDI devices.</li></ol>
+    <p>The page follows what you play. It only reads from your FM-1 and never changes anything on it.</p>
+  </div>
+  <p id="connStatus" class="status" role="status"></p>
+  <div id="connOn" hidden>
+    <p>Lessons 3 to 5 change your loop, so it is a good idea to save a backup first. You can put it back with SLOOP’s own editor: Projects, then Restore from a file.</p>
+    <progress class="bar" max="1" value="0" hidden></progress><p class="bkmsg" role="status"></p>
+    <div class="move"><button id="connBye" type="button">Disconnect</button><button id="connBackup" class="backup" type="button">Save a backup</button><button class="x main" type="button">Start playing</button></div>
+  </div>
+  <div class="move" id="connBtns"><button class="x" type="button">Close</button><button id="connGo" class="main" type="button">Connect</button></div>
+</dialog>
+
+<dialog id="gate">
+  <h2>Save your music first?</h2>
+  <p id="gateText"></p>
+  <p>A backup puts everything on your FM-1 in one file. You can restore it later with SLOOP’s own editor: Projects, then Restore from a file.</p>
+  <progress class="bar" max="1" value="0" hidden></progress><p class="bkmsg" role="status"></p>
+  <div class="move"><button class="x" type="button">Cancel</button><button id="gateGo" type="button">Go on without one</button><button id="gateBack" class="backup main" type="button">Save a backup</button></div>
+</dialog>
+
+<dialog id="party">
+  <p class="bigstar" aria-hidden="true">★</p>
+  <h2>Lesson complete!</h2>
+  <p id="partyText"></p>
+  <div class="move"><button id="partyHome" type="button">All lessons</button><button id="partyNext" class="main" type="button">Next lesson</button></div>
+</dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

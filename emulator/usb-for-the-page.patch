@@ -1,0 +1,62 @@
+diff --git a/crates/fm1-web/src/lib.rs b/crates/fm1-web/src/lib.rs
+index a4b4f5e..932ff00 100644
+--- a/crates/fm1-web/src/lib.rs
++++ b/crates/fm1-web/src/lib.rs
+@@ -992,3 +992,57 @@ mod panel_tests {
+         assert!(panel_draw().is_null());
+     }
+ }
++
++// ---- USB-MIDI for the page (learn-sloop): the cable is plugged in at boot, and whole MIDI
++// messages go both ways, as between a computer and the device.
++static mut USB_RX: Vec<u8> = Vec::new();
++
++/// Plug in the USB cable (after the boot, before the first render).
++#[no_mangle]
++pub extern "C" fn fm1_usb_plug() {
++    if let Some(m) = machine() {
++        m.m.soc.usb_plug();
++    }
++}
++
++/// Whether the emulated computer has enumerated the device.
++#[no_mangle]
++pub extern "C" fn fm1_usb_ready() -> u32 {
++    machine().is_some_and(|m| m.soc.usb.product().is_some()) as u32
++}
++
++/// One complete MIDI message to the device.
++///
++/// # Safety
++/// `ptr` is what `fm1_alloc(len)` returned, and is given here once: this takes the bytes over.
++#[no_mangle]
++pub unsafe extern "C" fn fm1_usb_send(ptr: *mut u8, len: u32) {
++    // SAFETY: ptr/len come from fm1_alloc and JS filled them.
++    let msg = unsafe { Vec::from_raw_parts(ptr, len as usize, len as usize) };
++    if let Some(m) = machine() {
++        m.m.soc.usb.midi_send(&msg);
++    }
++}
++
++/// Collect what the device sent since the last call: records of a little-endian u16 length and
++/// that many bytes. Returns the byte count; the bytes are at `fm1_usb_rx`.
++#[no_mangle]
++#[allow(static_mut_refs)]
++pub extern "C" fn fm1_usb_poll() -> u32 {
++    let Some(m) = machine() else { return 0 };
++    m.m.soc.usb.events.clear();
++    unsafe {
++        USB_RX.clear();
++        for msg in m.m.soc.usb.midi_take() {
++            USB_RX.extend_from_slice(&(msg.len() as u16).to_le_bytes());
++            USB_RX.extend_from_slice(&msg);
++        }
++        USB_RX.len() as u32
++    }
++}
++
++#[no_mangle]
++#[allow(static_mut_refs)]
++pub extern "C" fn fm1_usb_rx() -> *const u8 {
++    unsafe { USB_RX.as_ptr() }
++}
