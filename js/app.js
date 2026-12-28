@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { LESSONS, barRight } from './lessons.js';
+import { LESSONS, CHALLENGES, barRight } from './lessons.js';
 import { Panel } from './panel.js';
 import { Session } from './session.js';
 import { VirtualFm1 } from './virtual.js';
@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const TRACK = ['#2f80ff', '#19c274', '#f5bd16', '#ff6b1a'];
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('learn-sloop.' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('learn-sloop.' + k, JSON.stringify(v)); } catch { /* private window: nothing kept */ } },
+  set(k, v) { try { localStorage.setItem('learn-sloop.' + k, JSON.stringify(v)); return true; } catch { return false; } },          // (a private window, or no room left)
 };
 const bin = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u} is missing`); return r.arrayBuffer(); };
 const files = window.LEARN_SLOOP_FILES || { worklet: 'vendor/worklet.js', wasm: () => bin('vendor/fm1_web.wasm'), firmware: () => bin('firmware/sloop-2.8.5.fwsc'), clip: (n) => `clips/${n}.mp3` };
@@ -17,7 +17,7 @@ const unb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 
 let stars = store.get('stars', {}), speak = store.get('speak', false);
 let lesson = null, idx = 0, step = null, bag = {}, start = null, done = false, memo = {}, passed = new Set(), after = [];
-let session = null, real = null, powering = null, backedUp = false, lastStepRead = 0, reading = false, pattern = null, changedAt = 0, shownAt = 0;
+let session = null, real = null, powering = null, backedUp = false, lastStepRead = 0, reading = false, pattern = null, changedAt = 0, shownAt = 0, slot = 'song', moving = false;          // slot: the song on the virtual FM-1 (the lessons share one, each challenge has its own)
 
 /* ---------------------------------------------------------------- the virtual FM-1 */
 const panel = new Panel($('device'), {
@@ -28,7 +28,7 @@ const vm = new VirtualFm1(files, {
   onMidi: (b) => { if (!real) session?.receive(b); },            // (each note is on its way within milliseconds of its key)
   onFrame: (m) => { if (real) return; if (m.lcd) panel.screen(m.lcd); panel.leds(m.leds); },
   onError: (e) => { console.error(e); vm.ready = false; toast(`The virtual FM-1 had a problem: ${e.message}. Press “Turn on” to restart it.`); powerUi(); },
-  onSave: (sectors) => { store.set('song', { firmware: '2.8.5', sectors: b64(sectors) }); changedAt = 0; saveUi(true); },
+  onSave: (sectors) => { if (moving) return; const ok = store.set(slot, { firmware: '2.8.5', sectors: b64(sectors) }); changedAt = 0; saveUi(ok); if (!ok) toast('This browser has no room to save your song.'); },
 });
 panel.slot.append($('power'));
 function powerUi(text) {
@@ -41,9 +41,9 @@ async function power(quiet) {
   powering = (async () => {
     powerUi('Starting…');
     try {
-      const kept = store.get('song', null), saved = kept?.firmware === '2.8.5' ? unb64(kept.sectors) : null, volume = store.get('volume', 0.6);
+      const kept = store.get(slot, null), saved = kept?.firmware === '2.8.5' ? unb64(kept.sectors) : null, volume = store.get('volume', 0.6);
       try { await vm.start({ volume, saved }); }
-      catch (e) { if (!saved) throw e; console.error(e); store.set('song', null); await vm.start({ volume }); toast('Your saved song could not be read, so the virtual FM-1 starts empty.'); }
+      catch (e) { if (!saved) throw e; console.error(e); store.set(slot, null); await vm.start({ volume }); toast('Your saved song could not be read, so the virtual FM-1 starts empty.'); }
       changedAt = 0; saveUi(!!saved);
       session?.close(); session = new Session((b) => vm.send(b), onEvent); await session.open();
       powering = null; powerUi(); if (quiet !== true) restartStep();
@@ -54,11 +54,29 @@ async function power(quiet) {
 
 function saveUi(kept) {                            // SLOOP saves by itself, but only while it is stopped
   $('saved').textContent = changedAt ? (session?.live?.playing ? 'Not saved yet: press PLAY to stop, and SLOOP saves your song.' : 'SLOOP is about to save your song…') : kept ? 'Your song is saved in this browser.' : '';
-  $('forget').hidden = !store.get('song', null);
+  $('forget').hidden = !store.get(slot, null);
+}
+// another song on the virtual FM-1: the one that is there is saved first (SLOOP does that by itself, once it is stopped)
+const songOf = (l) => (l?.challenge ? `song.${l.id}` : 'song');
+let wanted = null, queue = Promise.resolve();       // (one at a time, and only the last one asked for)
+function use(l) { wanted = l; return queue = queue.catch(() => {}).then(() => (wanted === l ? change(l) : null)); }
+async function change(l) {
+  const to = songOf(l); if (to === slot || real) return;
+  if (powering) await powering;
+  if (vm.ready && changedAt) {
+    moment('Putting your other song away safely. This can take half a minute…'); toast('Putting your other song away safely…');
+    if (session?.live?.playing) { vm.key(12, true); await new Promise((r) => setTimeout(r, 80)); vm.key(12, false); }
+    for (let i = 0; i < 180 && changedAt; i++) await new Promise((r) => setTimeout(r, 250));
+    if (changedAt) toast('The last change to your other song could not be saved.');
+  }
+  if (l?.own === 'copy' && !store.get(to, null)) store.set(to, store.get('song', null));
+  slot = to; if (!vm.ready) return saveUi(!!store.get(slot, null));
+  moving = true; panel.releaseAll(); session?.close(); session = null; vm.ready = false;
+  try { await power(true); } finally { moving = false; }
 }
 async function forget() {
   if (!confirm('Erase the song on the virtual FM-1 and start with an empty one? Your stars stay.')) return;
-  store.set('song', null); session?.close(); session = null; vm.ready = false; panel.releaseAll(); await power(true); toast('The virtual FM-1 is empty again.'); restartStep();
+  store.set(slot, null); session?.close(); session = null; vm.ready = false; panel.releaseAll(); await power(true); toast('The virtual FM-1 is empty again.'); restartStep();
 }
 
 /* ---------------------------------------------------------------- the real FM-1 */
@@ -164,7 +182,7 @@ function onEvent(ev) {
   check(ev);
 }
 function polled() { return Array.isArray(step.poll) ? step.poll : step.lane === undefined ? [0, 1, 2, 3] : [3]; }          // the tracks a step looks at
-function ctx(ev) { return { ev, s: session, bag, start, memo, real: !!real }; }
+function ctx(ev) { return { ev, s: session, bag, start, memo, real: !!real, fresh: !!step.poll && polled().every((t) => session.readAt[t] >= shownAt) }; }
 function check(ev) {
   if (!step || done || !session?.live) return;
   start ||= session.live;
@@ -179,7 +197,7 @@ function check(ev) {
   const t = step.tell?.(ctx(ev)); if (t) $('tell').textContent = t;
 }
 function progress([n, of]) {
-  if (of < 2) return;
+  if (of < 2 || step.tasks) return;
   const p = $('pips'); if (p.childElementCount !== of) p.replaceChildren(...Array.from({ length: of }, () => document.createElement('i')));
   [...p.children].forEach((e, i) => e.classList.toggle('on', i < n)); p.setAttribute('aria-label', `${n} of ${of}`);
 }
@@ -188,35 +206,38 @@ function complete() {                              // (the learner turns the pag
   done = true; after = []; passed.add(idx); panel.hint(); $('tell').textContent = ''; $('cheer').textContent = CHEERS[idx % CHEERS.length]; $('coach').classList.add('done'); nextUi();
 }
 function nextUi() {
-  const ready = done || passed.has(idx) || (!step.game && (!step.goal || step.manual));
+  const ready = done || passed.has(idx) || (!step.game && !step.choices && (!step.goal || step.manual));
   $('next').textContent = !ready ? 'Skip' : idx === lesson.steps.length - 1 ? 'Finish' : 'Next'; $('next').classList.toggle('quiet', !ready);
 }
 // how to hold a button with one mouse pointer
 const HELD = ['FX', 'SEL', 'EDIT', 'GLO', 'SAVE', 'ARP', 'SEQ'];
-function howTo() {
-  const b = real || step.noHow ? null : step.hi?.find((n) => HELD.includes(n) || (/^OCT/.test(n) && step.hi.includes('w3')));
+function howTo(at = step) {
+  const b = real || at.noHow ? null : at.hi?.find((n) => HELD.includes(n) || (/^OCT/.test(n) && at.hi.includes('w3')));
   $('how').hidden = !b; if (b) $('how').textContent = `With a mouse: click the little lock under ${b} to keep it held.` + (step.grip ? ` Shift-click ${step.grip} to hold that too, and click it again to let go.` : '');
 }
-async function open(l, at = 0) {
+async function open(l, at) {
+  const place = l.challenge ? store.get(`place.${l.id}`, null) : null; at ??= place?.idx || 0;          // (a challenge can take days: go on where you were)
   if (real && l.writes && !backedUp) { gate(l, at); return; }
-  if (lesson !== l) { memo = {}; passed = new Set(); }
+  if (lesson !== l) { memo = place?.memo || {}; passed = new Set(); }
   lesson = l; idx = at; $('home').hidden = true; $('stage').hidden = false; $('coach').hidden = false; $('stage').classList.remove('free');
-  document.body.dataset.track = l.color; $('ltitle').textContent = l.title; scrollTo(0, 0);
+  document.body.dataset.track = l.color; $('ltitle').textContent = l.challenge ? `Challenge ${l.challenge}: ${l.title}` : l.title; scrollTo(0, 0);
   step = null; panel.hint(); moment();
-  if (!real) await power(true);
+  if (!real) { await use(l); moment(); await power(true); }
   if (lesson !== l) return;
   // what is in the loop decides which steps are needed: read it while the first step is on the page
   if (session?.live && l.writes) { const r = pattern = session.readSteps().catch(() => {}).finally(() => { if (pattern === r) pattern = null; }); if (at > 0) await r; }
   if (lesson === l) show();
 }
-function moment() {                                // busy: nothing of an old step stays on the page
-  $('coach').classList.remove('done'); $('say').textContent = 'One moment…'; $('cheer').textContent = $('tell').textContent = ''; $('how').hidden = true; $('pips').replaceChildren(); $('dots').replaceChildren();
-  $('grid').hidden = $('bars').hidden = $('game').hidden = $('more').hidden = $('manual').hidden = true; $('prev').disabled = $('next').disabled = true;
+function moment(text = 'One moment…') {                                // busy: nothing of an old step stays on the page
+  $('coach').classList.remove('done'); $('say').textContent = text; $('cheer').textContent = $('tell').textContent = ''; $('how').hidden = true; $('pips').replaceChildren(); $('dots').replaceChildren();
+  $('grid').hidden = $('bars').hidden = $('game').hidden = $('tasks').hidden = $('choices').hidden = $('more').hidden = $('manual').hidden = true; $('prev').disabled = $('next').disabled = true;
 }
 function show(back) {
   const early = after; after = []; done = false; shownAt = performance.now(); lastStepRead = 0; bag = {}; start = session?.live || null; step = { ...lesson.steps[idx] };
   if (!back && session?.live && step.skip?.(ctx(null)) && idx < lesson.steps.length - 1) { passed.add(idx); idx++; return show(); }
-  for (const k of ['say', 'hi', 'want']) if (typeof step[k] === 'function') step[k] = session?.live ? step[k](ctx(null)) : k === 'say' ? 'Turn on the FM-1 to go on.' : [];
+  if (lesson.challenge) store.set(`place.${lesson.id}`, { idx, memo });
+  for (const k of ['say', 'hi', 'want', 'tasks']) if (typeof step[k] === 'function') step[k] = session?.live ? step[k](ctx(null)) : k === 'say' ? 'Turn on the FM-1 to go on.' : [];
+  if (step.tasks) step.goal = tasksGoal();
   stopClip(); step.manual = !!step.manualIf && !!start && step.manualIf(ctx(null));
   panel.releaseLatches();
   $('coach').classList.remove('done'); $('cheer').textContent = $('tell').textContent = ''; $('pips').replaceChildren(); howTo();
@@ -225,7 +246,7 @@ function show(back) {
   $('dots').replaceChildren(...lesson.steps.map((_, i) => { const d = document.createElement('i'); d.className = i < idx ? 'past' : i === idx ? 'now' : ''; return d; }));
   $('dots').setAttribute('aria-label', `Step ${idx + 1} of ${lesson.steps.length}`);
   $('prev').disabled = idx === 0; $('next').disabled = false; nextUi();
-  panel.hint(step.hi); drawGrid(); drawBars(); drawGame(); if (speak) talk();
+  panel.hint(step.hi); drawGrid(); drawBars(); drawGame(); drawTasks(); drawChoices(); if (speak) talk();
   if (step.carry && !back) early.forEach(check);
 }
 function restartStep() { if (lesson && !$('stage').hidden) { if (real && lesson.writes && !backedUp) return gate(lesson, idx); open(lesson, idx); } }
@@ -236,8 +257,9 @@ async function next() {
     idx++; return show();
   }
   stars[lesson.id] = true; store.set('stars', stars); panel.hint(); panel.releaseLatches(); step = null;
-  const n = LESSONS[LESSONS.indexOf(lesson) + 1];
-  $('partyText').textContent = n ? `Next up: lesson ${n.no}, ${n.title}.` : 'That was the last lesson. You made a song, from the first key to the last bar. Your FM-1 is waiting for the next one!';
+  const n = PATH[PATH.indexOf(lesson) + 1]; if (lesson.challenge) store.set(`place.${lesson.id}`, null);
+  $('partyTitle').textContent = lesson.challenge ? 'Challenge complete!' : 'Lesson complete!'; $('partyNext').textContent = n?.challenge ? 'Take the challenge' : 'Next lesson';
+  $('partyText').textContent = n?.challenge ? `Now without step-by-step help: “${n.title}”. Or go on with the lessons, and come back to it later.` : n ? `Next up: lesson ${n.no}, ${n.title}.` : 'You have done everything here. Two songs, and both of them are yours. What will the third one be?';
   $('partyNext').hidden = !n; $('partyNext').onclick = () => { $('party').close(); open(n); };
   $('party').showModal();
 }
@@ -245,9 +267,9 @@ function home() {
   stopClip(); lesson = null; step = null; panel.hint(); panel.releaseLatches(); speechSynthesis?.cancel();
   delete document.body.dataset.track; $('stage').hidden = true; $('home').hidden = false; cards();
 }
-function freePlay() {
+async function freePlay() {
   stopClip(); lesson = null; step = null; panel.hint(); $('home').hidden = true; $('stage').hidden = false; $('coach').hidden = true; $('stage').classList.add('free');
-  delete document.body.dataset.track; drawGrid(); if (!real) power();
+  delete document.body.dataset.track; drawGrid(); if (!real) { await use(null); power(); }
 }
 function gate(l, at) {
   const d = $('gate'); $('gateText').textContent = l.warn || (l.sections ? 'This lesson changes the loop you are working on, and it replaces saved sections A and B.' : null) || 'This lesson changes the loop you are working on.';
@@ -283,6 +305,38 @@ function drawBars() {
   });
 }
 /* a listening game: two clips, and one question */
+/* a challenge: its list, and a hint for those who ask */
+function tasksGoal() {
+  const bags = step.tasks.map(() => ({})), got = step.tasks.map(() => false);
+  return (c) => {
+    step.tasks.forEach((t, i) => {
+      if (t.keep && got[i]) return;
+      let r = t.goal({ ...c, bag: bags[i] }), count = '';
+      if (Array.isArray(r)) { if (r[1] > 1) count = `${r[0]} of ${r[1]}`; r = r[0] >= r[1]; }
+      got[i] = !!r && (t.keep || c.fresh);          // (what the loop holds counts once it has been read)
+      const li = $('tasks').children[i]; li.classList.toggle('on', got[i]); li.querySelector('.box').setAttribute('aria-label', got[i] ? 'Done' : 'Not yet'); li.querySelector('.count').textContent = got[i] ? '' : count;
+    });
+    return [got.filter(Boolean).length, got.length];
+  };
+}
+function drawTasks() {
+  const u = $('tasks'), list = Array.isArray(step?.tasks) ? step.tasks : null; u.hidden = !list; u.replaceChildren(); if (!list) return;
+  u.append(...list.map((t) => {
+    const li = document.createElement('li'); li.innerHTML = '<i class="box" role="img" aria-label="Not yet"></i><span><b></b> <em class="count"></em></span><button type="button" aria-expanded="false">Hint</button><p hidden></p>';
+    li.querySelector('b').textContent = t.say; li.querySelector('p').textContent = t.hint;
+    li.querySelector('button').onclick = (e) => {
+      const open = li.querySelector('p').hidden; u.querySelectorAll('li').forEach((o) => { o.querySelector('p').hidden = true; o.querySelector('button').setAttribute('aria-expanded', false); });
+      li.querySelector('p').hidden = !open; e.currentTarget.setAttribute('aria-expanded', open); panel.hint(open ? t.hi : []); howTo(open ? t : {});
+    };
+    return li;
+  }));
+}
+function drawChoices() {
+  const g = $('choices'); g.hidden = !step?.choices; g.replaceChildren(); if (!step?.choices) return;
+  const s = step, press = () => [...g.children].forEach((b, i) => b.setAttribute('aria-pressed', memo[s.pick] === s.choices[i][0]));
+  g.append(...s.choices.map(([id, name]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => { memo[s.pick] = id; passed.add(idx); press(); nextUi(); }; return b; }));
+  if (memo[s.pick]) { passed.add(idx); nextUi(); } press();
+}
 const audio = new Audio(); let playing = -1;
 function stopClip() { audio.pause(); playing = -1; vm.volume(+$('volume').value); document.querySelectorAll('#game .play').forEach((b) => b.setAttribute('aria-pressed', false)); }
 async function playClip(i) {
@@ -306,14 +360,23 @@ function choose(i) {
   passed.add(idx); nextUi();
 }
 const PARTS = [['Your first loop', 1, 5], ['Make it feel good', 6, 9], ['Chords and tunes', 10, 16], ['Choose and shape sounds', 17, 19], ['From a loop to a song', 20, 24]];
+const PATH = PARTS.flatMap(([, from, to]) => [...LESSONS.filter((l) => l.no >= from && l.no <= to), ...CHALLENGES.filter((x) => x.after === to)]);          // everything, in order
 function cards() {
   const next = LESSONS.find((l) => !stars[l.id]) || LESSONS[0];
   $('cards').replaceChildren(...PARTS.flatMap(([name, from, to]) => {
     const h = document.createElement('h2'), of = LESSONS.filter((l) => l.no >= from && l.no <= to), last = of.at(-1)?.no; h.textContent = name;
     const row = document.createElement('div'); row.className = 'row5'; row.append(...of.map(card));
     if (last !== to) { const p = document.createElement('p'); p.className = 'soon'; p.textContent = `Lessons ${last ? last + 1 : from} to ${to} are on the way.` + (last ? '' : ' You can go straight on to lesson 10.'); if (last) row.append(p); else return [h, p]; }
+    row.append(...CHALLENGES.filter((x) => x.after === to).map(dare));
     return [h, row];
   }));
+  function dare(l) {
+    const b = document.createElement('button'), begun = store.get(`place.${l.id}`, null)?.idx > 0; b.className = `card dare ${l.color}`; b.type = 'button';
+    b.innerHTML = '<span class="n"></span><span><span class="t"></span><span class="s"></span></span><span class="star" aria-hidden="true">★</span>';
+    b.querySelector('.n').textContent = `Challenge ${l.challenge}`; b.querySelector('.t').textContent = l.title; b.querySelector('.s').textContent = begun ? 'You have started this one. Go on where you were.' : l.sub;
+    if (stars[l.id]) { b.classList.add('got'); b.setAttribute('aria-label', `Challenge ${l.challenge}: ${l.title}, finished`); }
+    b.onclick = () => open(l); return b;
+  }
   function card(l) {
     const i = l.no - 1, b = document.createElement('button'); b.className = `card ${l.color}`; b.type = 'button';
     b.innerHTML = '<span class="n"></span><span class="t"></span><span class="s"></span><span class="star" aria-hidden="true">★</span>';
@@ -323,7 +386,7 @@ function cards() {
   }
   const n = LESSONS.filter((l) => stars[l.id]).length; $('go').textContent = n && n < LESSONS.length ? `Carry on: ${next.title}` : n ? 'Play it again' : 'Start lesson 1'; $('go').onclick = () => open(next);
 }
-function talk() { if (!('speechSynthesis' in window) || !step) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(step.say.replace(/OCT([+−])/g, (_, s) => (s === '+' ? 'octave plus' : 'octave minus'))); u.lang = 'en'; u.rate = 0.95; speechSynthesis.speak(u); }
+function talk() { if (!('speechSynthesis' in window) || !step) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance([step.say, ...(step.tasks || []).map((t) => t.say)].join(' ').replace(/OCT([+−])/g, (_, s) => (s === '+' ? 'octave plus' : 'octave minus'))); u.lang = 'en'; u.rate = 0.95; speechSynthesis.speak(u); }
 let toastT; function toast(t) { $('toast').textContent = t; $('toast').classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), 5000); }
 
 $('logo').onclick = $('navLessons').onclick = home; $('navFree').onclick = freePlay; $('power').onclick = () => power();
@@ -341,4 +404,4 @@ $('partyHome').onclick = () => { $('party').close(); home(); }; $('party').addEv
 document.querySelectorAll('dialog .x').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) panel.releaseAll(); });
 document.querySelectorAll('#game .play').forEach((b, i) => { b.onclick = () => playClip(i); }); document.querySelectorAll('.choose').forEach((b, i) => { b.onclick = () => choose(i); }); $('forget').onclick = forget;
-cards(); connUi(); powerUi(); saveUi(!!store.get('song', null));
+cards(); connUi(); powerUi(); saveUi(!!store.get(slot, null));

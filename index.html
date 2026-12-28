@@ -52,6 +52,8 @@
       <button id="talk" type="button">Read this aloud</button>
       <div id="grid" hidden aria-hidden="true"></div>
       <div id="bars" hidden aria-hidden="true"></div>
+      <ul id="tasks" hidden></ul>
+      <div id="choices" role="group" aria-label="Your choice" hidden></div>
       <div id="game" hidden>
         <div class="pair"><button class="play" type="button" aria-pressed="false">Play the first</button><button class="play" type="button" aria-pressed="false">Play the second</button></div>
         <div class="pair" role="group" aria-label="Your answer"><button class="choose" type="button" aria-pressed="false">The first</button><button class="choose" type="button" aria-pressed="false">The second</button></div>
@@ -100,7 +102,7 @@
 
 <dialog id="party">
   <p class="bigstar" aria-hidden="true">★</p>
-  <h2>Lesson complete!</h2>
+  <h2 id="partyTitle">Lesson complete!</h2>
   <p id="partyText"></p>
   <div class="move"><button id="partyHome" type="button">All lessons</button><button id="partyNext" class="main" type="button">Next lesson</button></div>
 </dialog>

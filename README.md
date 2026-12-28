@@ -1,7 +1,7 @@
 # Learn SLOOP
 
 Interactive lessons for [SLOOP 2.8.5](https://github.com/isod89/sloop-fm1) on the M-VAVE FM-1. Play a virtual
-FM-1 in the browser, or connect a real one over USB: the lessons follow what you do on it. No musical knowledge needed. All 24 lessons are ready.
+FM-1 in the browser, or connect a real one over USB: the lessons follow what you do on it. No musical knowledge needed. All 24 lessons and five challenges are ready.
 
 ## Use it
 
@@ -32,7 +32,7 @@ If the browser will not allow MIDI for a file, serve the folder instead and open
 | `emulator/` | the change made to fm1-emu (a USB cable for the browser build) and how to rebuild it |
 
 `node build.mjs` makes the single file. Tests (they need Playwright with Chromium): `node tests/checks.mjs`, and
-`node tests/browser.cjs` with `a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, `j`, `k`, `l`, `m`, `real` or `real2` to `real7`, which play the lessons.
+`node tests/browser.cjs` with `a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, `j`, `k`, `l`, `m`, `n`, `o`, `q`, `r`, `real` or `real2` to `real9`, which play the lessons.
 
 ## Licence
 

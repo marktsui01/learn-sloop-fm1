@@ -3,7 +3,7 @@
 **Learn to make music from zero, with SLOOP on the FM-1.** You do not need to read music, play the piano or know any music
 words. By the end you can make a simple song that you like, and say why it works.
 
-**All 24 lessons are built.** Lessons 6 to 23 have listening games, and the virtual FM-1 keeps its song between visits. Everything else is an outline. It is written for SLOOP 2.8.5, and section numbers (§) point to
+**All 24 lessons and the five challenges are built.** Lessons 6 to 23 have listening games, and the virtual FM-1 keeps its song between visits. Everything else is an outline. It is written for SLOOP 2.8.5, and section numbers (§) point to
 its [guide](https://github.com/isod89/sloop-fm1/blob/v2.8.5/GUIDE.md).
 
 # 1. How it teaches
@@ -57,7 +57,7 @@ asks *you*: "Listen to the whole loop once. What would you change?" It does not 
 | 15 | Make it better | a good tune breathes; long and short notes matter | the NOTES page: pitch, length, force | §10 |
 | 16 | Chords that dance | play a chord's notes one after another | the arpeggiator, STRUM | §11, §16 |
 
-**Challenge 3: happy, then sad.** Make a four-chord loop with a tune. Then change its mood without starting again.
+**Challenge 3: happy, then sad.** Make a four-chord loop with a tune. Then change its mood without starting again: the same chords, but the sad one (key 10) comes first.
 
 ## Part 4: Choose and shape sounds (built)
 
@@ -239,6 +239,8 @@ Whether something *sounds good* is never checked: the page asks you instead.
 - To leave a locked layer, tap its own button and then press HOME until the four tracks show. HOME alone can open the light show.
 - On the ENV page PRESETS does nothing: press HOME first.
 - Song mode needs all four sections as long as the song is the standard A B C D.
+- Changing the scale does not change notes that are recorded already, only what is played next. To change the mood of recorded chords, change which one comes first (EDIT + KNOB 1 moves them).
+- A challenge is a goal and a list (`tasks`): each task ticks itself and has a hint that is only shown when asked for. On the virtual FM-1 every challenge has a song of its own, and the page remembers how far you were.
 - A fill condition belongs to the whole step, with every drum on it.
 - Never say "simply" or "just", and never use a music word before the learner has heard the thing.
 - If a step can fail, say what they will hear or see when it does.

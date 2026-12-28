@@ -214,7 +214,7 @@ export const LESSONS = [
       more: 'Each box is called a step. Four steps make one beat, and all 16 make one bar.' },
     { say: 'First, a clean page. Press ENV, then press SAVE until the bottom of the screen says TOOLS. Turn KNOB 4 one click right, then one more.',
       hi: ['ENV', 'SAVE', 'KNOB 4'], poll: true, goal: (c) => (c.memo.cleaned = c.s.stepsRead && c.s.isEmpty() && L(c).tracks[3].len === 16), skip: (c) => c.s.isEmpty() && L(c).tracks[3].len === 16,
-      more: 'This is called NEW. The first click arms it and the second one does it, so be quick: you have about a second and a half. It empties the loop you are working on, but not your saved sections A to D. To keep your loop, press Skip instead, but then the next steps may look different.' },
+      more: 'This is called NEW. Look at the bottom of the screen before you turn: on the page called SECTION, the same knob saves over a section instead. The first click arms it and the second one does it, so be quick: you have about a second and a half. It empties the loop you are working on, but not your saved sections A to D. To keep your loop, press Skip instead, but then the next steps may look different.' },
     { say: 'All clean! Press HOME once to go back to the four tracks.', hi: ['HOME'], skip: (c) => !c.memo.cleaned,
       more: 'If you press it again you get a light show. Press HOME once more to close it.' },
     { say: 'Turn ALGORITHM to the drums: track 4.', hi: ['ALGORITHM'], goal: track(4), skip: track(4) },
@@ -350,7 +350,7 @@ export const LESSONS = [
       manualIf: (c) => L(c).section === 2 && !!(L(c).stored & 4), more: 'If something was saved there already, SLOOP asks you to press the key again. Don’t skip this step: the next one empties the loop.' },
     { say: 'Now an empty page. Let go of SAVE and press ENV. Then press SAVE until the bottom of the screen says TOOLS. Turn KNOB 4 one click right, then one more.',
       hi: ['ENV', 'SAVE', 'KNOB 4'], poll: true, goal: (c) => (c.memo.cleaned = c.s.stepsRead && c.s.isEmpty()), skip: (c) => { c.memo.song ??= song(c); return c.s.isEmpty(); }, noHow: true,
-      more: 'The first click arms it and the second one does it, so be quick: you have about a second and a half. Your sections stay. If you did not save your song yet, go Back first.' },
+      more: 'Look at the bottom of the screen before you turn: on the page called SECTION, the same knob saves over a section instead. The first click arms it and the second one does it, so be quick: you have about a second and a half. Your sections stay. If you did not save your song yet, go Back first.' },
     { say: 'All clean! Press HOME once to go back to the four tracks.', hi: ['HOME'], skip: (c) => !c.memo.cleaned },
     DRUMS,
     { say: 'Practise first: kick, snare, kick, snare. White keys 1 and 3. Any speed that feels good.', hi: W(1, 3), goal: countNotes(8), more: 'Tap your foot. The kick is the step, and the snare is the answer.' },
@@ -689,5 +689,133 @@ export const LESSONS = [
     { say: (c) => (c.real ? 'Keep it safe: click “FM-1 connected” at the top of this page, and then “Save a backup”. That file is your song.' : 'Your song is saved in this browser, on this computer. It stays there until you erase it, or clear your browser’s data.'), hi: [], more: 'An FM-1 holds one song with four sections. To start a new one without losing this one, make a backup of your real FM-1 first. SLOOP’s own editor can put it back.' },
     { say: 'One last thing: play it to somebody. Today, not when it is better.', hi: [], more: 'You may hear every little mistake. They will hear a song that you made.' },
     { say: 'You started with a single key. Now you have a beat, a bass, chords, a tune, a verse, a chorus, and a finished song. You are a musician.', more: 'What now? Make a second song, and make it different: faster or slower, sad instead of happy, or without any drums. It will take you half the time.' },
+  ] },
+];
+
+/* ------------------------------------------------ challenges: a goal and a list, no steps */
+// A step with tasks: { say, hint, hi, goal(c), keep }. Each task has its own c.bag. keep: once done, it stays done; the others
+// show how things are now. c.fresh: the loop has been read since the step began. choices: buttons, kept in memo under `pick`.
+const upTo = (n, of) => [Math.min(n, of), of];
+const lanes = (c) => Array.from({ length: 16 }, (_, l) => l).filter((l) => c.s.drums.some((d) => d >> l & 1)).length;
+const hits = (c, f) => c.s.drums.reduce((n, d, i) => n + Array.from({ length: 16 }, (_, l) => l).filter((l) => d >> l & 1 && c.s.hits[i] && f(c.s.hits[i], l, i)).length, 0);
+const chordSteps = (c) => c.s.synth[1].slice(0, L(c).tracks[1].len).filter((n) => n?.length >= 3);
+const firstChord = (c) => { const f = chordSteps(c)[0]; return f ? chordDegree(c, f) : null; };
+const sounds = (c) => c.s.tracks.map(sound);
+const picked = (n) => (c) => { const now = sounds(c), was = c.bag.was ||= now; return upTo(now.filter((x, i) => x !== was[i]).length, n); };
+const vanish = (c) => { if (L(c).playing && L(c).mutes) c.bag.off = true; return !!c.bag.off && L(c).playing && !L(c).mutes; };
+const any = (...f) => (c) => f.some((g) => g(c));
+const DARK = any(dial(50, (v) => v <= -17), dial(29, (v) => v <= -12, 1)), FAR = any(dial(36, (v) => v >= 75), dial(35, (v) => v >= 50));
+const written = (c) => JSON.stringify([c.s.drums, c.s.steps.map((t) => t.map((s) => [s?.notes, s?.time]))]);
+const sameNotes = (c) => { if (!c.fresh) return false; const now = written(c); c.bag.was ??= now; return now === c.bag.was; };
+const PLAYS = { say: 'Your loop is playing.', hint: 'Press PLAY.', hi: ['PLAY'], goal: (c) => L(c).playing };
+const HEAR = 'Hear it all once more. Press Next when you are happy with it, or change what you like.';
+// what comes before a challenge, and after it. The virtual FM-1 has a song of its own for each challenge: only a real one needs these.
+const KEEP = { skip: (c) => !c.real || c.s.isEmpty(), hi: ['SAVE'], noHow: true, say: (c) => { const free = [0, 1, 2, 3].find((n) => !(L(c).stored >> n & 1)); return free === undefined
+  ? 'Do you want to keep the loop you have now? All your sections are full, so save a backup first: click “FM-1 connected” at the top of this page.' : `Do you want to keep the loop you have now? Hold SAVE and press key ${free + 5}. That section is still free.`; }, more: 'Your FM-1 holds one loop and four sections. If your loop is the same as one of your sections, it is safe already. Then just press Next.' };
+const FRESH = { say: 'Start with an empty page. Press ENV, then press SAVE until the bottom of the screen says TOOLS. Turn KNOB 4 one click right, then one more.', hi: ['ENV', 'SAVE', 'KNOB 4'], noHow: true, poll: true,
+  goal: (c) => { const ok = c.s.isEmpty(); if (ok) c.memo.cleaned = true; return ok; }, skip: (c) => c.s.isEmpty(), more: 'This empties the loop, not your sections. The song has to be stopped. Look at the bottom of the screen before you turn: on the page called SECTION, the same knob saves over a section instead. Do you want to go on with what is there? Then press Skip. On the virtual FM-1, “Start with an empty FM-1” below the picture does the same.' };
+const CLEANED = { say: 'All clean! Press HOME once to go back to the four tracks.', hi: ['HOME'], skip: (c) => !c.memo.cleaned };
+const BACK = { skip: (c) => !c.real, hi: ['SAVE'], noHow: true, say: 'Do you want your own song back? Hold SAVE and press the key of its section, 1 to 4.', more: 'That replaces the loop you just made. Do you like it? Save it first: hold SAVE and press a key from 5 to 8 whose section is free.' };
+const APART = 'On the virtual FM-1, this challenge has its own song. The one from your lessons is put away safely, and it is back as soon as you open a lesson.';
+
+const STYLE = {
+  lofi: { name: 'Lo-fi', tempo: 80, kit: 'LO-FI', use: 'UP BASS for the bass, DUSTY PNO for the chords, LOFI FLUTE for the tune', trick: { say: 'The trick: some DUST, like an old record.', hint: 'Hold FX and turn KNOB 2 right, to about 20 or more. A little swing helps too: KNOB 1 on the four tracks.', hi: ['FX', 'KNOB 2'], goal: dial(27, (v) => v >= 22, 1) } },
+  house: { name: 'House', tempo: 122, kit: 'HOUSE', use: 'MONO BASS for the bass, HOUSE ORGN for the chords, MIN7 STAB for short hits', trick: { say: 'The trick: a kick on every beat.', hint: 'Tap key 1, then hold SEQ and press keys 1, 5, 9 and 13. Then hold FX and turn KNOB 3 right: everything ducks under the kick.', hi: ['SEQ', ...W(1, 5, 9, 13)], goal: stepsOn(0, [1, 5, 9, 13]), keep: false } },
+  trap: { name: 'Trap', tempo: 140, kit: 'TRAP', use: '808 BOOM for the bass, DARK STR for the chords, TRAP BELL for the tune', trick: { say: 'The trick: a rolling hi-hat.', hint: 'Tap key 5 and put it on a step. Hold SEQ and that step, and turn KNOB 3 to x3 or x4.', hi: ['SEQ', 'KNOB 3'], goal: (c) => hits(c, (h, l) => l === 4 && h.repeat[l] >= 3) > 0, keep: false } },
+  boombap: { name: 'Boom bap', tempo: 90, kit: 'BOOMBAP', use: 'BASS GTR for the bass, RHODES for the chords, HORN STAB for the tune', trick: { say: 'The trick: at least two quiet ghost hits.', hint: 'Tap the snare, key 3, and put it on two more steps. Hold SEQ and one of those steps, and turn KNOB 2 left until it says GHOST.', hi: ['SEQ', 'KNOB 2'], goal: (c) => upTo(hits(c, (h, l) => h.level[l] === 1), 2), keep: false } },
+  ambient: { name: 'Ambient', tempo: 70, kit: 'AMBIENT', use: 'CHOIR AAH for the low part, SHIMMER for the chords, KALIMBA for the tune', trick: { say: 'The trick: a huge room around one of your sounds.', hint: 'Pick a track, tap FX, and turn KNOB 4 right until REV says 60 or more.', hi: ['FX', 'KNOB 4'], goal: dial(36, (v) => v >= 75) } },
+};
+const style = (c) => STYLE[c.memo.style];
+const part = (n, letter, name) => ({ say: `${name}, in section ${letter}.`, hint: `When the loop sounds like ${/^A/.test(name) ? name.replace('A', 'a') : name}, hold SAVE and press key ${n + 5}, and once more if the screen asks. GLO and keys 1 to 4 switch tracks off and on: a section remembers that.`, hi: ['SAVE', `w${n + 5}`], keep: true, goal: (c) => (c.real ? saved(n)(c) : !!(L(c).stored >> n & 1)) });
+
+export const CHALLENGES = [
+  { id: 'c1', challenge: 1, after: 5, title: 'Your own loop', sub: 'Three drums, a bass line, and a small surprise', color: 'blue', writes: true, warn: 'This challenge starts with an empty loop. Your sections stay.', steps: [
+    { say: 'No steps this time! Make a loop that is all yours. There is no wrong way to do it.', more: `The page shows you a short list. It ticks things off by itself, in any order. If you are stuck, press Hint. ${APART}` },
+    KEEP, FRESH, CLEANED,
+    { say: 'Make your own loop.', poll: true, tasks: [
+      { say: 'Three different drums in your beat.', hint: 'Turn ALGORITHM to track 4. Tap a drum, then hold SEQ and press the steps where it should play. Do that with three different drums.', hi: ['ALGORITHM', 'SEQ'], goal: (c) => upTo(lanes(c), 3) },
+      { say: 'A bass line on track 1: four notes or more.', hint: 'Turn ALGORITHM to track 1 and press PLAY. Press REC, play four notes, and press REC again. Or tap a key, hold SEQ, and press a step.', hi: ['ALGORITHM', 'PLAY', 'REC'], goal: (c) => upTo(tune(c, 0).length, 4) },
+      { say: 'A new sound or drum kit that you like.', hint: 'Pick a track with ALGORITHM and turn PRESETS. Nothing happens? Press HOME first.', hi: ['PRESETS'], keep: true, goal: picked(1) },
+      { say: 'While it plays, make one part disappear, and bring it back.', hint: 'Press PLAY. Hold GLO and press key 1 or key 4. Press the same key again to bring it back.', hi: ['GLO', 'w1', 'w4'], keep: true, goal: vanish },
+    ] },
+    { say: 'You made this, without any instructions. Listen to it for a while!', more: HEAR }, SAVED, BACK,
+    { say: 'A beat, a bass, and a moment where something is missing: a lot of music is made of just that.', more: 'You can open this challenge again and make another one.' },
+  ] },
+  { id: 'c2', challenge: 2, after: 9, title: 'Make people nod', sub: 'Turn a stiff beat into one that grooves', color: 'orange', writes: true, warn: 'This challenge starts with an empty loop. Your sections stay.', steps: [
+    { say: 'First you build a beat that is as stiff as a robot. Then you bring it to life.', more: `You need everything from lessons 6 to 9: swing, soft hits, empty steps and small surprises. ${APART}` },
+    KEEP, FRESH, CLEANED,
+    { say: 'Build the robot.', poll: [3], grid: true, tasks: [
+      { say: 'The kick on 1, 5, 9 and 13.', hint: 'Turn ALGORITHM to track 4. Tap key 1, then hold SEQ and press keys 1, 5, 9 and 13.', hi: ['SEQ', ...W(1, 5, 9, 13)], goal: stepsOn(0, [1, 5, 9, 13]) },
+      { say: 'The snare on 5 and 13.', hint: 'Tap key 3, then hold SEQ and press keys 5 and 13.', hi: ['SEQ', ...W(5, 13)], goal: stepsOn(2, [5, 13]) },
+      { say: 'The hi-hat on all 16 steps.', hint: 'Tap key 5, then hold SEQ and press every white key.', hi: ['SEQ', ...ALLW], goal: stepsOn(4, Array.from({ length: 16 }, (_, i) => i + 1)) },
+    ] },
+    { say: 'Now make it human. Change what you like, until people nod.', poll: [3], grid: true, tasks: [
+      { say: 'Something comes a little late.', hint: 'On the four tracks, turn KNOB 1 right for swing, to 20 or more. Or hold SEQ and one step, and turn KNOB 4.', hi: ['KNOB 1'], goal: (c) => c.s.swing >= 15 || hits(c, (h, l, i) => Math.abs(c.s.nudge[i]) >= 3) > 0 },
+      { say: 'At least two soft hits.', hint: 'Tap the drum. Hold SEQ and one of its steps, and turn KNOB 2 left until it says SOFT or GHOST.', hi: ['SEQ', 'KNOB 2'], goal: (c) => upTo(hits(c, (h, l) => h.level[l] === 1 || h.level[l] === 2), 2) },
+      { say: 'At least four completely empty steps.', hint: 'Take hits away: tap the drum, hold SEQ, and press a step that is lit. The hi-hat is the best place to start.', hi: ['SEQ'], goal: (c) => upTo(hasDrums(c) ? c.s.drums.slice(0, 16).filter((d) => !d).length : 0, 4) },
+      { say: 'One small surprise: a roll, or a hit that only plays in a fill.', hint: 'Hold SEQ and a step, and turn KNOB 3 to x2 or more. Or hold SEQ and a step, and tap OCT+ until it says FILL ONLY.', hi: ['SEQ', 'KNOB 3', 'OCT+'], goal: (c) => hits(c, (h, l, i) => h.repeat[l] > 1 || c.s.cond[i] === 1) > 0 },
+      PLAYS,
+    ] },
+    { say: 'The real test: close your eyes and listen to four rounds. Does your head move by itself?', more: 'Not yet? Take one more thing away, or make the swing a little stronger or weaker. Tiny changes matter here.' }, SAVED, BACK,
+    { say: 'The robot is gone. You did that with timing, loudness and silence, and hardly any new notes.', more: 'Play it to somebody and watch their head, not their face.' },
+  ] },
+  { id: 'c3', challenge: 3, after: 16, title: 'Happy, then sad', sub: 'One song, two moods', color: 'green', writes: true, warn: 'This challenge starts with an empty loop. Your sections stay.', steps: [
+    { say: 'Make a small, happy song. Then make it sad, without starting again.', more: `You need chords and a tune, as in lessons 11 to 14. ${APART}` },
+    KEEP, FRESH, CLEANED,
+    { say: 'First, something happy.', poll: [1, 2], tasks: [
+      { say: 'Four chords on track 2, one for each bar.', hint: 'Track 2. Hold SEL: KNOB 2 to MAJ, KNOB 1 to TRIAD. Hold SEQ: KNOB 2 to 1BAR, KNOB 4 to 4. Then tap a key, hold SEQ, press key 1. Go on with the next key and step.', hi: ['SEL', 'SEQ', 'KNOB 1', 'KNOB 2', 'KNOB 4'], goal: (c) => upTo(chordSteps(c).length, 4) },
+      { say: 'The first one is home: key 5.', hint: 'Not sure which four to take? Keys 5, 9, 10 and 8 always work. Wrong chord? Hold SEQ and press its step to clear it.', hi: W(5, 8, 9, 10), goal: (c) => firstChord(c) === 0 },
+      { say: 'A tune on track 3, with four notes or more.', hint: 'Track 3. Tap SEL and turn KNOB 2 to PEN, and set KNOB 3 to WHITE: then every white key fits. Press PLAY, press REC, play, and press REC again.', hi: ['SEL', 'PLAY', 'REC'], goal: (c) => upTo(tune(c).length, 4) },
+      { ...PLAYS, say: 'It is playing.' },
+    ] },
+    { say: 'Listen to it. Bright and friendly! Now somebody has to leave. How would the same song sound then?', more: 'Think about it before you go on. What would you change?' },
+    { say: 'Now make it sad. Don’t start again!', poll: [1, 2], tasks: [
+      { say: 'The same chords, but the sad one comes first: key 10.', hint: 'Did you play 5, 9, 10, 8? Then hold EDIT on track 2 and turn KNOB 1 two clicks left. Every chord moves two bars earlier: 10, 8, 5, 9.', hi: ['EDIT', 'KNOB 1'], goal: (c) => chordSteps(c).length >= 4 && firstChord(c) === 5 },
+      { say: 'Clearly slower.', hint: 'Turn SELECT left on the four tracks: ten clicks or more.', hi: ['SELECT'], goal: (c) => !!c.start && L(c).bpm <= c.start.bpm - 8 },
+      { say: 'One sound that is darker, further away, or completely different.', hint: 'Darker: hold FX and turn KNOB 4 left, to about LP 30. Further away: tap FX and turn KNOB 4 right, past 60. Different: turn PRESETS.', hi: ['FX', 'KNOB 4', 'PRESETS'], keep: true, goal: (c) => DARK(c) || FAR(c) || picked(1)(c)[0] > 0 },
+      { ...PLAYS, say: 'It is playing.' },
+    ] },
+    { say: 'The same four chords, and nearly the same tune. Why does it feel so different?', more: 'Your ear takes the first chord as home. Start on key 10, and home is a sadder place. Changing the scale with SEL would not have done this: it only changes what you play next, not what is recorded already.' }, SAVED, BACK,
+    { say: 'You can now give a song a mood. Many famous songs use exactly these four chords, some happy and some sad.', more: 'Try the other ones first, too: starting on key 8 feels like dreaming.' },
+  ] },
+  { id: 'c4', challenge: 4, after: 19, title: 'Same notes, new song', sub: 'From day to night', color: 'yellow', own: 'copy', writes: true, warn: 'This challenge changes the sounds of the loop you have now. The notes stay the same.', steps: [
+    { say: 'Take the song you have, and make it feel like night instead of day. One rule: you may not change a single note.', more: 'You need the sounds from lessons 17 to 19. On the virtual FM-1, you work on a copy: the song from your lessons stays as it is.' },
+    KEEP, STOP, HOME, NEEDS((c) => synths(c) + hasDrums(c) >= 2, 'This challenge needs a song with at least two tracks. Do the first lessons, up to “Record a bass line”, and then come back.'),
+    { ...BEAT, say: 'Press PLAY, and listen to the day once more.' },
+    { say: 'Turn day into night.', poll: true, tasks: [
+      { say: 'All the notes are still the same.', hint: 'Did a note change by accident? Hold EDIT and tap OCT− to undo it.', hi: ['EDIT', 'OCT−'], goal: sameNotes },
+      { say: 'Another speed: at least 8 slower or faster.', hint: 'Turn SELECT on the four tracks. Night can be slow, or it can be a night out!', hi: ['SELECT'], goal: (c) => !!c.start && Math.abs(L(c).bpm - c.start.bpm) >= 8 },
+      { say: 'New sounds on two tracks.', hint: 'Press HOME, pick a track with ALGORITHM, and turn PRESETS. On track 4 you get another drum kit.', hi: ['ALGORITHM', 'PRESETS'], keep: true, goal: picked(2) },
+      { say: 'Something dark.', hint: 'Hold FX and turn KNOB 4 left for one track, or KNOB 1 left for the whole song, until it says LP and about 30.', hi: ['FX', 'KNOB 1', 'KNOB 4'], keep: true, goal: DARK },
+      { say: 'Something far away.', hint: 'Pick a track, tap FX, and turn KNOB 4 right until REV says 60 or more. Or turn KNOB 3 for echo.', hi: ['FX', 'KNOB 3', 'KNOB 4'], keep: true, goal: FAR },
+    ] },
+    { say: 'Close your eyes. Where are you? In a car, in a city, in a forest?', more: HEAR }, SAVED,
+    { ...BACK, say: 'Do you want the day back? Hold SAVE and press the key of its section, 1 to 4.' },
+    { say: 'Same notes, new song. This is what people mean when they talk about production.', more: 'Do this with any song that bores you. Often the notes are fine, and only the light is wrong.' },
+  ] },
+  { id: 'c5', challenge: 5, after: 24, title: 'Your second song', sub: 'From nothing to finished, on your own', color: 'orange', writes: true, warn: 'This challenge starts with an empty loop and replaces all four sections. Save a backup first if you want to keep your first song!', steps: [
+    { say: 'You have finished one song. Now make another one, from nothing, on your own.', more: `Take your time: this does not have to happen in one day. The page remembers where you were. ${APART}` },
+    { skip: (c) => !c.real || !L(c).stored, say: 'Careful: this challenge uses all four sections, so your first song would be replaced. Save a backup now: click “FM-1 connected” at the top of this page.', more: 'The backup is a file with everything on your FM-1. SLOOP’s own editor can put it back.' },
+    FRESH, CLEANED,
+    { say: 'What kind of song will it be?', pick: 'style', choices: [...Object.entries(STYLE).map(([id, s]) => [id, s.name]), ['own', 'My own idea']], more: 'Each style gives you a speed, some sounds and one trick to start with. They are ideas, not rules. Not sure? Lo-fi is a friendly one.' },
+    { say: (c) => (style(c) ? `${style(c).name}: around ${style(c).tempo} BPM, with the drum kit ${style(c).kit}. Try ${style(c).use}.` : 'Your own idea! Hum it, tap it on the table, or just start with one sound that you love.'), hi: ['SELECT', 'PRESETS'],
+      more: 'Turn PRESETS on each track to find the sounds. They come in groups: bass, keys, organ, pads, leads, plucks and bells, stabs, and effects. Anything else that you like is fine too.' },
+    { say: 'Part one: the loop.', poll: true, tasks: (c) => [
+      ...(style(c) ? [{ say: `The speed: around ${style(c).tempo}.`, hint: 'Turn SELECT on the four tracks.', hi: ['SELECT'], goal: (x) => Math.abs(L(x).bpm - style(x).tempo) <= 10 }] : []),
+      { say: 'A beat with three different drums.', hint: 'Track 4. Tap a drum, hold SEQ, and press the steps.', hi: ['ALGORITHM', 'SEQ'], goal: (x) => upTo(lanes(x), 3) },
+      { say: 'A low part on track 1: three notes or more.', hint: 'Think of lesson 13: one note for each bar, following the chords, is enough.', hi: ['ALGORITHM', 'SEQ'], goal: (x) => upTo(tune(x, 0).length, 3) },
+      { say: 'Chords on track 2: two or more.', hint: 'Think of lesson 12: hold SEL and set KNOB 1 to TRIAD. Hold SEQ, set KNOB 2 to 1BAR and KNOB 4 to 4. Then tap a key, hold SEQ, and press a step.', hi: ['SEL', 'SEQ'], goal: (x) => upTo(chordSteps(x).length, 2) },
+      { say: 'A tune on track 3: three notes or more.', hint: 'Think of lesson 14: tap SEL and pick PEN, set KNOB 3 to WHITE, and record something that you can hum.', hi: ['SEL', 'REC'], goal: (x) => upTo(tune(x).length, 3) },
+      ...(style(c) ? [{ keep: true, ...style(c).trick }] : []),
+    ] },
+    { say: 'Part two: the song. You already know how, from lessons 21 and 22.', poll: [3], tasks: [
+      part(0, 'A', 'A verse'), part(1, 'B', 'A chorus'), part(2, 'C', 'An intro'), part(3, 'D', 'An ending'),
+      { say: 'The order: play your sections, and let SLOOP write it down.', hint: 'Stop. Hold SAVE: key 3 for the intro, then key 14 for REC. Let go and press PLAY. Then hold SAVE, press the next section, and let go, again and again. Press PLAY after the ending.', hi: ['SAVE', 'PLAY', 'w14'], keep: true, goal: (c) => { if (L(c).songRec) c.bag.on = true; return !!c.bag.on && !L(c).songRec && !L(c).playing; } },
+      { say: 'Listen to it, from the first bar to the last.', hint: 'Hold SAVE and press key 13 for song mode, and then press PLAY. Hands off!', hi: ['SAVE', 'w13', 'PLAY'], keep: true, goal: (c) => { if (L(c).songPlays) c.bag.on = true; return !!c.bag.on && !L(c).playing && L(c).entry >= L(c).entries; } },
+    ] },
+    { say: 'Change three small things at most. Then stop, and give it a name.', more: 'Finished is better than perfect. You know that already!' },
+    { ...LOOPMODE, more: 'Your song stays as it is. Hold SAVE and press key 13 again whenever you want to hear it.' },
+    { say: (c) => (c.real ? 'Keep it safe: click “FM-1 connected” at the top of this page, and then “Save a backup”.' : 'Your second song is saved in this browser. Open this challenge again whenever you want to hear it.'), more: 'With one backup file for each song, a real FM-1 can hold as many songs as you like, one at a time.' },
+    { say: 'Your second song! The first one had a teacher. This one had only you.', more: 'The third one will be easier again. That is the whole secret.' },
   ] },
 ];
