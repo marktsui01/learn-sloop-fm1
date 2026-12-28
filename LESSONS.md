@@ -1,90 +1,128 @@
 # Lesson plan
 
-The site gets three kinds of page, so that nobody has to do everything:
-
-1. **The core course:** 20 lessons in five parts, with a challenge after each part. After it, you can make and perform a song.
-2. **Deep dives:** 12 separate lessons for the rest of SLOOP. Do them in any order, when you need one.
-3. **"How do I…?":** a page to look things up, so that nobody replays a lesson to remember one button.
+**Learn to make music from zero, with SLOOP on the FM-1.** You do not need to read music, play the piano or know any music
+words. By the end you can make a simple song that you like, and say why it works.
 
 **Built so far: lessons 1 to 5.** Everything else is an outline. It is written for SLOOP 2.8.5, and section numbers (§) point to
 its [guide](https://github.com/isod89/sloop-fm1/blob/v2.8.5/GUIDE.md).
 
-Every lesson is about ten short steps, uses one or two new controls, and ends with something you can hear.
+# 1. How it teaches
 
-# 1. The core course
+- **One musical idea in each lesson.** The buttons are only there to try the idea.
+- **Hear it, do it, then name it.** A music word appears only after you have heard what it means.
+- **One song that grows with you.** Each lesson adds to the same song. By lesson 24 it is finished.
+- **You choose.** Every lesson has at least one choice with no wrong answer: this drum or that one, up or down, stop or go on.
+- **Listening games.** Two short examples and one question, such as "Which one feels finished?". The examples are recordings
+  made with SLOOP itself, so they never touch your song or your FM-1.
+- **SLOOP does the hard parts at first.** It keeps you in time and in key, and plays a chord from one key. Later you learn to
+  do without that help when you want to.
 
-## Part 1: First song (built)
+**What it cannot do.** The page can check that you used three chords. It cannot tell whether your song is good. It says so, and
+asks *you*: "Listen to the whole loop once. What would you change?" It does not teach piano technique or reading music.
 
-| # | Lesson | You learn | Changes your loop |
+# 2. The course
+
+## Part 1: Your first loop (built; the ideas and games are to be added)
+
+| # | Lesson | Musical idea | On SLOOP | Listening game |
+| --- | --- | --- | --- | --- |
+| 1 | Hello, SLOOP! | sounds are high or low, and each has a character | keys, OCT, PRESETS | which is higher? |
+| 2 | Meet the band | each part has a job: beat, bass, chords, tune | the four tracks, soft and hard hits | which part went missing? |
+| 3 | Build a beat | count to four; the kick is the step, the snare is the answer | steps with SEQ, tempo | clap on 2 and 4 |
+| 4 | Record a bass line | bass and kick work as a team | REC, undo | with the kick, or against it? |
+| 5 | Mix and switch | taking something away is as strong as adding something | mute, solo, sections | what changed? |
+
+**Challenge 1: your own loop.** Three different drums and a bass line, then make a part disappear and come back.
+
+## Part 2: Make it feel good
+
+| # | Lesson | Musical idea | On SLOOP | Guide |
+| --- | --- | --- | --- | --- |
+| 6 | Give it groove | why a late or quiet hit can feel better than a perfect one | swing, ghost notes, nudge | §8, §10 |
+| 7 | Leave some room | silence is part of the beat | erase one sound (EDIT + key), clear a track | §9, §13 |
+| 8 | Something is coming | a fill tells the listener that a change is near | rolls (ARP + key), ratchets, fill steps, GLO + key 9 | §9, §10 |
+| 9 | Your own timing | play without a machine telling you when | the free take: REC, play, REC on the "1" | §8 |
+
+**Challenge 2: make people nod.** You get a stiff beat to build. Make it groove, and leave at least four steps empty.
+
+## Part 3: Chords and tunes
+
+| # | Lesson | Musical idea | On SLOOP | Guide |
+| --- | --- | --- | --- | --- |
+| 10 | Home | one note feels like home; major and minor have different moods | the song's key and scale (SEL), white keys only | §11 |
+| 11 | Home and away | some chords rest, others want to move | one-finger chords (SEL + KNOB 1) | §11 |
+| 12 | Four chords | a short round of chords can carry a whole song | four one-bar steps, one chord on each; VLEAD to join them smoothly | §10, §11 |
+| 13 | The bass follows | the bass plays each chord's main note, then has some fun | the same keys on track 1 | §11 |
+| 14 | A tune you can hum | say it, say it again, change the ending | a five-note scale on track 3, REC | §8, §11 |
+| 15 | Make it better | a good tune breathes; long and short notes matter | the NOTES page: pitch, length, force | §10 |
+| 16 | Chords that dance | play a chord's notes one after another | the arpeggiator, STRUM | §11, §16 |
+
+**Challenge 3: happy, then sad.** Make a four-chord loop with a tune. Then change its mood without starting again.
+
+## Part 4: Choose and shape sounds
+
+| # | Lesson | Musical idea | On SLOOP | Guide |
+| --- | --- | --- | --- | --- |
+| 17 | Room for everyone | low, middle and high; parts clash when they want the same place | choosing sounds, octaves, levels, pan | §12, §17 |
+| 18 | Short or long, dark or bright | the same notes can tap you or hug you | ENV, the track filter, saving your sound | §13, §16 |
+| 19 | Near and far | a dry sound is close, an echo is far away | reverb, delay, drive, DUST and DUCK | §18 |
+
+**Challenge 4: same notes, new song.** Without changing one note, make your song feel like night instead of day.
+
+## Part 5: From a loop to a song
+
+| # | Lesson | Musical idea | On SLOOP | Guide |
+| --- | --- | --- | --- | --- |
+| 20 | Build and drop | make people wait, then give them what they want | FX + KNOB 1, punch-in effects, mutes, fills | §9, §18 |
+| 21 | Verse and chorus | two parts that belong together but feel different | sections A and B, on purpose this time | §14 |
+| 22 | Start, middle, end | a song is a journey; add one thing at a time, then take things away | sections C and D, chains, SONG REC, song mode | §14 |
+| 23 | Play it your way | performing is choosing at the right moment | locked layers; everything so far, live | §3, §9 |
+| 24 | Finish it | finished is better than perfect | listen, change three things, stop | all |
+
+**Challenge 5: your second song.** From an empty loop, on your own, with a style recipe if you want one.
+
+## Between the parts: learn from songs you love
+
+A page with no FM-1 in it. Pick any song you like and answer four questions: How fast is it? What does the drummer do? When does
+something new come in? When does something stop? Then borrow one of those ideas. This is how most people really learn.
+
+## The shortcut that makes part 3 work
+
+Tried on the 2.8.5 firmware, with the key at C and the scale at MAJ:
+
+| Press this white key | On track 2, with CHORD on | On track 1, with KEYS on WHITE | How it feels |
 | --- | --- | --- | --- |
-| 1 | Hello, SLOOP! | keys, OCT− / OCT+ as octaves, PRESETS | no |
-| 2 | Meet the band | the four tracks, the drums, OCT− / OCT+ as soft and hard hits | no |
-| 3 | Build a beat | steps with SEQ, tempo | yes |
-| 4 | Record a bass line | REC, layering, undo | yes |
-| 5 | Mix and switch | mute, solo, sections A and B | yes, and sections A and B |
+| 5 | C (C E G) | C | home |
+| 9 | G (G B D) | G | wants to go home |
+| 10 | A minor (A C E) | A | a sadder home |
+| 8 | F (F A C) | F | on the way |
 
-**Challenge: your own four bars.** Make a beat with at least three different drums and a bass line on track 1, then switch the bass off and on again.
+So **the same key gives the chord and its best bass note**, and the bass in lesson 13 cannot go wrong. Chords need no timing
+either: with one-bar steps (SEQ + KNOB 2) and a length of 4 (SEQ + KNOB 4), each chord is one step that you switch on. A
+five-note scale (PEN) can be set for the tune's track alone, on the SEL page: the chords stay as they are.
 
-## Part 2: Better beats
+**Watch out:** choose the scale first. Before that (scale CHR), chords come from the minor scale, but white keys on the bass
+track run through every note, so the two do not match.
 
-| # | Lesson | You learn | At the end you have | Guide |
-| --- | --- | --- | --- | --- |
-| 6 | Give it groove | swing; soft and hard steps (SEQ + step + KNOB 2); nudge (SEQ + step + KNOB 4) | the beat from lesson 3, but it swings | §8, §10 |
-| 7 | Rolls and fills | rolls (ARP + key); ratchets (SEQ + step + KNOB 3); fill-only steps (SEQ + step + OCT+); calling a fill (GLO + keys 9 and 10) | a beat with a fill on demand | §9, §10 |
-| 8 | Fix it, flip it | erase one sound (EDIT + key); shift; double the length; transpose; clear a track | a two-bar loop with a variation | §9, §13 |
-| 9 | Your own tempo | the free take: REC, play, REC on the "1"; count-in; QUANT on and off | a loop that follows your timing | §8 |
+**Watch out, too:** press HOME before you put chords or bass notes on steps. A quick press of SEQ opens the NOTES page, where every
+key you play writes a step by itself, and SEQ + step then switches that step *off*. (Tried: the bass line came out empty.)
 
-**Challenge: make it swing.** The page gives you a stiff beat to build. Make it groove: some swing, two ghost notes, and a fill you can call at any time.
+## A lesson as you would read it: 11, Home and away
 
-## Part 3: Notes and chords
+1. Listen to these two endings. **Which one feels finished?** *(listening game: one ends on the home chord, one does not)*
+2. Go to track 2. Hold SEL and turn KNOB 1 until the screen says TRIAD. One finger now plays three notes.
+3. Press white key 5 and hold it. That is home. Listen until it fades.
+4. Now key 9. Hold it. Does it feel like the end, or like a question?
+5. Go back to key 5. *Ahh.* That feeling has a name: **tension and release**.
+6. Key 10 is a sadder home. Key 8 is a friend on the way. Try them all, in any order.
+7. **You choose:** play four chords that start on key 5. Any four.
+8. Play them again, and end on key 5. Then again, and end on key 9. Which one do you like more?
+9. Three notes played together are called a **chord**. You now know four of them, and thousands of songs use only those.
 
-| # | Lesson | You learn | At the end you have | Guide |
-| --- | --- | --- | --- | --- |
-| 10 | No wrong notes | the song's key (SEL + key); scales; KEYS on WHITE | a tune where every key fits | §11 |
-| 11 | One-finger chords | CHORD (SEL + KNOB 1); black keys that change the chord; STRUM and VLEAD | a four-chord loop | §11 |
-| 12 | Let it run | the arpeggiator: MODE, RATE, OCT, HOLD | a moving pattern from one held chord | §16 |
-| 13 | Draw your notes | the NOTES page: pitch, length, force, slide | an edited bass line | §10 |
+## Style recipes
 
-**Challenge: four chords and a tune.** Pick a key, record four chords on one track, and a tune on another that never leaves the key.
-
-## Part 4: Your own sound
-
-| # | Lesson | You learn | At the end you have | Guide |
-| --- | --- | --- | --- | --- |
-| 14 | Shape a sound | ENV: attack to release; EDIT: the sound's own knobs; the track filter | a pluck turned into a pad | §16, §17 |
-| 15 | Make it move | LFO: vibrato, wobble, sync to the tempo; a parameter lock on one step | a wobbling bass | §10, §16 |
-| 16 | Space and dirt | drive, chorus, delay and reverb; DUST and DUCK; favourites and saving your sound | your own saved sound | §13, §18 |
-
-**Challenge: same notes, new song.** Without changing one note, turn your loop from bright to dark using sounds, filters and effects only.
-
-## Part 5: Perform and finish
-
-| # | Lesson | You learn | At the end you have | Guide |
-| --- | --- | --- | --- | --- |
-| 17 | Punch it in | effects held with FX + key; FX + knobs; reverb and echo throws (FX + OCT− / OCT+) | a drop | §9, §18 |
-| 18 | Build a song | sections C and D; a quick chain (SAVE + several keys); SONG REC; song mode | an intro, verse, chorus and ending | §14 |
-| 19 | Play it live | locked layers (hold a button and tap HOME); mutes, fills, effects and sections together | a two-minute performance | §3, §9, §12 |
-| 20 | From nothing to a song | one song from an empty loop, following a style recipe you choose (see below) | a finished song | all |
-
-**Challenge: one take.** Play your song from start to end with at least one mute, one fill, one punch-in effect and two sections.
-
-### Backups
-
-Every lesson from 3 on, and every challenge, can change the loop. Lessons 5, 18 and 20 also replace saved sections. When a
-real FM-1 is connected, the page offers a backup before each of these.
-
-### How a challenge works
-
-A lesson says which button to press. A challenge only says what the music should do. The page ticks off each goal as it
-hears it, and gives a hint only when you ask: first which button, then the whole answer.
-
-A later kind of challenge is **copy what you hear**: the page plays a short beat and you build it. The virtual FM-1 plays the
-example, so the page still never sends anything to a real one that changes it.
-
-### Style recipes
-
-Lesson 20 lets you choose one. Each is a short list to follow, not a rule. The tempos and sounds are starting points to try by
-ear before they go on the site.
+For lesson 24 and challenge 5. Each is a short list to follow, not a rule. The tempos and sounds are starting points to try by ear
+before they go on the site.
 
 | Style | Tempo | Drum kit | Sounds to start with | The trick to learn |
 | --- | --- | --- | --- | --- |
@@ -94,29 +132,38 @@ ear before they go on the site.
 | Boom bap | about 90 | BOOMBAP | RHODES, BASS GTR, HORN STAB | ghost notes and a late snare |
 | Ambient | about 70 | AMBIENT | SHIMMER, CHOIR AAH, KALIMBA | long steps, long reverb, tracks of different lengths |
 
-# 2. Deep dives
+## Backups
+
+Every lesson from 3 on, and every challenge, can change the loop. Lessons 5 and 21 to 24 also replace saved sections. When a real
+FM-1 is connected, the page offers a backup before each of these.
+
+# 3. Deep dives
+
+13 separate lessons for the rest of SLOOP. Do them in any order, when you need one.
 
 | # | Deep dive | What it covers | Do first | Guide |
 | --- | --- | --- | --- | --- |
 | A | Drum designer | the DRUMS screen; tuning and shortening each drum; muting one drum (EDIT + a black key) | 6 | §7, §9 |
-| B | Long and strange loops | up to 64 steps; triplets; slow steps; tracks of different lengths running against each other | 8 | §10 |
-| C | Classic synths | the ANALOG, TRIO and PHASE engines: waves, detune, filter types | 14 | §17 |
-| D | FM and digital | DIGITAL, FM6 and LOFI: what "FM amount" does; loading DX7 sounds with the editor | 14 | §17 |
-| E | Organs, voices and strings | WHEEL, VOICE and PHYS: drawbars, vowels, plucking and bowing | 14 | §17 |
-| F | Samples, grains and noise | SAMPLE, GRAIN and NOISE: clouds, crackle and effects | 14 | §17 |
+| B | Long and strange loops | up to 64 steps; triplets; slow steps; tracks of different lengths running against each other | 12 | §10 |
+| C | Classic synths | the ANALOG, TRIO and PHASE engines: waves, detune, filter types | 18 | §17 |
+| D | FM and digital | DIGITAL, FM6 and LOFI: what "FM amount" does; loading DX7 sounds with the editor | 18 | §17 |
+| E | Organs, voices and strings | WHEEL, VOICE and PHYS: drawbars, vowels, plucking and bowing | 18 | §17 |
+| F | Samples, grains and noise | SAMPLE, GRAIN and NOISE: clouds, crackle and effects | 18 | §17 |
 | G | One voice or many | POLY, MONO, LEGATO, UNISON, glide, and the 8 voices that the synths share | 11 | §16, §17 |
-| H | More effects | the slicer, insert effects on one track, and TEXTURE (vinyl, tape, rain) | 16 | §18 |
-| I | Arrange by hand | the SONG screen: order, bars and number of parts; keeping more than one song | 18 | §13, §14 |
-| J | Your own sounds | chopping a recording, making an instrument, building a drum kit (in SLOOP's editor) | 16 | §23 |
+| H | More effects | the slicer, insert effects on one track, and TEXTURE (vinyl, tape, rain) | 19 | §18 |
+| I | Arrange by hand | the SONG screen: order, bars and number of parts; keeping more than one song | 22 | §13, §14 |
+| J | Your own sounds | chopping a recording, making an instrument, building a drum kit (in SLOOP's editor) | 19 | §23 |
 | K | Plug things in | a MIDI keyboard, a DAW, clock in and out, MIDI LEARN, recording over USB | 4 | §21, §22 |
 | L | Look after your FM-1 | backup and restore, lights and menu, calibration, USB rescue, updates | none | §20, §25 |
+| M | Make it move | LFO (vibrato, wobble, in time with the beat); parameter locks, which change a sound on one step only | 18 | §10, §16 |
 
 J, K and most of L happen outside this page (in SLOOP's editor, a DAW, or while the FM-1 is switched off), so they will be
 illustrated guides with a Next button. The page should not copy the editor: it links to it.
 
-# 3. "How do I…?"
+# 4. "How do I…?"
 
-One searchable page. Each answer lights up the controls on the picture of the FM-1 and links to its lesson. A first list:
+One searchable page, so that nobody replays a lesson to remember one button. Each answer lights up the controls on the picture of
+the FM-1 and links to its lesson. A first list:
 
 | How do I… | Answer | Lesson |
 | --- | --- | --- |
@@ -128,30 +175,30 @@ One searchable page. Each answer lights up the controls on the picture of the FM
 | put a drum on a step? | tap the drum, then hold SEQ and press the step's key | 3 |
 | undo? | EDIT + OCT−; EDIT + OCT+ brings it back (one level only) | 4 |
 | record on top? | press REC while it plays; press it again to stop | 4 |
-| clear a whole track? | hold REC for about two seconds | 8 |
+| clear a whole track? | hold REC for about two seconds | 7 |
 | start with an empty loop? | SAVE pages, TOOLS, KNOB 4: one click, then one more | 3 |
-| erase just one drum? | hold EDIT and hold that drum's key while it plays | 8 |
-| make my loop longer? | EDIT + KNOB 2, one click right: the loop is copied after itself | 8 |
+| erase just one drum? | hold EDIT and hold that drum's key while it plays | 7 |
+| make my loop longer? | EDIT + KNOB 2, one click right: the loop is copied after itself | 12 |
 | see steps 17 to 32? | hold SEQ and press OCT+ | B |
 | add swing? | KNOB 1 on the four-track screen (all tracks), or SEQ + KNOB 3 (one track) | 6 |
 | hear a click? | GLO pages, GLOBAL, CLICK | 9 |
-| make a drum roll? | hold ARP and hold the drum's key | 7 |
-| play a fill? | set steps to "fill only", then hold GLO + key 9 | 7 |
+| make a drum roll? | hold ARP and hold the drum's key | 8 |
+| play a fill? | set steps to "fill only", then hold GLO + key 9 | 8 |
 | stay in key? | SEL + a key sets the key; SEL + KNOB 3 to WHITE | 10 |
 | play a chord with one finger? | SEL + KNOB 1 | 11 |
 | get my black keys back? | SEL + KNOB 1 to OFF and SEL + KNOB 3 to OFF | 10, 11 |
 | mute or solo a track? | GLO + keys 1 to 4, or 5 to 8 | 5 |
 | change a track's volume? | GLO + KNOB 1 to 4 | 5 |
-| keep both hands free? | hold a layer button and tap HOME: it stays open until you press another one | 19 |
+| keep both hands free? | hold a layer button and tap HOME: it stays open until you press another one | 23 |
 | save this loop? | stop, then SAVE + keys 5 to 8 (sections A to D) | 5 |
-| play sections one after another? | keep SAVE held and tap several of keys 1 to 4 | 18 |
-| play the whole song? | SAVE + key 13 for song mode, then PLAY | 18 |
+| play sections one after another? | keep SAVE held and tap several of keys 1 to 4 | 22 |
+| play the whole song? | SAVE + key 13 for song mode, then PLAY | 22 |
 | keep more than one song? | save a backup file for each song in SLOOP's editor | I |
-| save a sound I made? | SAVE pages, USER: pick a slot, then KNOB 4, two clicks | 16 |
+| save a sound I made? | SAVE pages, USER: pick a slot, then KNOB 4, two clicks | 18 |
 | fix buttons that do the wrong thing? | hold OCT− and OCT+ while switching on (calibration) | L |
 | rescue an FM-1 that will not start? | hold OCT− while switching on, then install again from the browser | L |
 
-# 4. What the page can check by itself
+# 5. What the page can check by itself
 
 SLOOP reports these over USB, so steps and challenges can tick themselves off (tried on the 2.8.5 firmware): notes and drum
 hits with their force, steps, ratchets, levels, nudges, fill conditions, track length, step size, swing, tempo, key, scale, chord
@@ -166,16 +213,25 @@ These need a Next button:
 
 Still to try: TEXTURE, the exact values of a drum's tune and decay, muting a single drum, the visualiser and the HOME menu.
 
-# 5. The order to build it
+Whether something *sounds good* is never checked: the page asks you instead.
 
-1. **Try lessons 1 to 3 on a real FM-1.** Everything else depends on that connection.
-2. **"How do I…?"** It is quick to make, useful from the first day, and its answers become the checklist for the lessons.
-3. **Lessons 6, 7 and 11, and challenges 1 and 2.** They add most to the beat and song people already have, and they test
-   whether challenges are fun.
-4. **The rest of the core course,** part by part, each with its challenge.
-5. **Deep dives,** starting with A, H and L. After that, whichever ones people ask for.
+# 6. The order to build it
+
+1. **Keep the song between visits.** The virtual FM-1 forgets everything when the page is closed or reloaded, so a song could not
+   grow from lesson to lesson. SLOOP's own autosave works in it, and its memory can be saved and put back (tried: the tempo and
+   the beat came back). It still has to be added to the page. A real FM-1 already keeps its song.
+2. **Try lessons 1 to 3 on a real FM-1.** Everything else depends on that connection.
+3. **Add the musical ideas and listening games to lessons 1 to 5.**
+4. **Lessons 10 to 13.** This is where someone who is not a musician first makes something that sounds like a song. If this part
+   works for you, the rest will too.
+5. **The rest of the course,** in order, and "How do I…?" as the lessons arrive.
+6. **Deep dives,** starting with whichever ones people ask for.
 
 # Notes for writers
+
+- Never say "simply" or "just", and never use a music word before the learner has heard the thing.
+- If a step can fail, say what they will hear or see when it does.
+- Test every lesson with someone who does not play an instrument.
 
 ## The OCT buttons, because they do several things
 
