@@ -160,9 +160,9 @@ footer { max-width: 1380px; width: 100%; margin: 0 auto; padding: 20px 24px 28px
   </div>
   <p id="connStatus" class="status" role="status"></p>
   <div id="connOn" hidden>
-    <p>From lesson 3 on, the lessons change your loop, so it is a good idea to save a backup first. You can put it back with SLOOP’s own editor: Projects, then Restore from a file.</p>
+    <p>From lesson 3 on, the lessons change your loop, so it is a good idea to save a backup first. You can put it back with <a href="https://isod89.github.io/sloop-fm1/webapp/editor/" target="_blank" rel="noopener">SLOOP’s own editor</a>: disconnect here first, then connect there, open Song &amp; sections, and choose Restore from a file. It replaces everything on your FM-1.</p>
     <progress class="bar" max="1" value="0" hidden></progress><p class="bkmsg" role="status"></p>
-    <div class="move"><button id="connBye" type="button">Disconnect</button><button id="connBackup" class="backup" type="button">Save a backup</button><button class="x main" type="button">Start playing</button></div>
+    <div class="move"><button id="connBye" type="button">Disconnect</button><button id="connBackup" class="backup" type="button">Save a backup</button><button class="x main" type="button" autofocus>Start playing</button></div>
   </div>
   <div class="move" id="connBtns"><button class="x" type="button">Close</button><button id="connGo" class="main" type="button">Connect</button></div>
 </dialog>
@@ -170,9 +170,9 @@ footer { max-width: 1380px; width: 100%; margin: 0 auto; padding: 20px 24px 28px
 <dialog id="gate">
   <h2>Save your music first?</h2>
   <p id="gateText"></p>
-  <p>A backup puts everything on your FM-1 in one file. You can restore it later with SLOOP’s own editor: Projects, then Restore from a file.</p>
+  <p>A backup puts everything on your FM-1 in one file. You can restore it later with <a href="https://isod89.github.io/sloop-fm1/webapp/editor/" target="_blank" rel="noopener">SLOOP’s own editor</a>: disconnect here first, then connect there, open Song &amp; sections, and choose Restore from a file. It replaces everything on your FM-1.</p>
   <progress class="bar" max="1" value="0" hidden></progress><p class="bkmsg" role="status"></p>
-  <div class="move"><button class="x" type="button">Cancel</button><button id="gateGo" type="button">Go on without one</button><button id="gateBack" class="backup main" type="button">Save a backup</button></div>
+  <div class="move"><button class="x" type="button">Cancel</button><button id="gateGo" type="button">Go on without one</button><button id="gateBack" class="backup main" type="button" autofocus>Save a backup</button></div>
 </dialog>
 
 <dialog id="party">

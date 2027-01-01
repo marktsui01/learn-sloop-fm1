@@ -11,7 +11,7 @@ Open <https://marktsui01.github.io/learn-sloop-fm1/> in Chrome or Edge on a comp
 To connect an FM-1: close the SLOOP editor and other music apps, plug the FM-1 in with a USB data cable, press
 **Connect my FM-1**, and allow MIDI devices. Nothing is installed on it, and the page only sends commands that read.
 From lesson 3 on, you change the loop on the FM-1 yourself, so the page offers a backup first. The backup is in the
-format of SLOOP's own editor, which restores it (Projects, Restore from a file).
+format of SLOOP's own editor, which restores it (Song & sections, Restore from a file).
 
 The virtual FM-1 keeps its song in the browser. SLOOP saves it by itself, but only while it is stopped.
 
